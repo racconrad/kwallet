@@ -164,6 +164,22 @@ mixin JournalRepository on DatabaseContext {
     }
   }
 
+  Future<void> setNoteArchived(String id, bool archived) =>
+      _setArchived('personal_notes', id, archived);
+  Future<void> setGoalArchived(String id, bool archived) =>
+      _setArchived('goals', id, archived);
+
+  Future<void> _setArchived(String table, String id, bool archived) async {
+    final db = await database;
+    await db.update(
+      table,
+      {'archived': archived ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    notifyChanged();
+  }
+
   Future<void> deleteNote(String id) async {
     final db = await database;
     await db.delete('personal_notes', where: 'id = ?', whereArgs: [id]);
@@ -222,7 +238,13 @@ mixin JournalRepository on DatabaseContext {
     for (final row in await db.query('goals', orderBy: 'end_day ASC')) {
       try {
         final goal = Goal.fromMap(row);
-        goals.add(goal.copyWith(progress: await _goalProgress(db, goal)));
+        final progress = await _goalProgress(db, goal);
+        // Counted goals have no "mark" step, so the one-time reward lands on
+        // the first read that sees them reached. Callers read XP afterwards.
+        if (goal.kind != 'manual' && progress >= goal.target) {
+          await RewardEvents.award(db, 'goal:${goal.id}', 30);
+        }
+        goals.add(goal.copyWith(progress: progress));
       } catch (e) {
         debugPrint('Skipped unreadable goal ${row['id']}: $e');
       }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import 'package:knotes/core/widgets/pet_loader.dart';
 import 'package:knotes/app/app_dependencies.dart';
 import 'package:knotes/core/mvvm/view_model_state.dart';
 import 'package:knotes/features/journal/view_models/journal_view_model.dart';
@@ -14,7 +15,8 @@ import 'package:knotes/features/journal/models/journal_models.dart';
 import 'package:knotes/core/widgets/pet_cameo_empty_state.dart';
 import 'package:knotes/features/journal/presentation/widgets/habit_time_block_filter.dart';
 import 'package:knotes/features/journal/presentation/widgets/quick_capture_field.dart';
-import 'package:knotes/core/widgets/menu_label.dart';
+import 'package:knotes/features/journal/presentation/widgets/note_archive_swipe.dart';
+import 'package:knotes/features/journal/presentation/widgets/note_card.dart';
 
 export 'note_screen.dart' show NoteScreen, openNote;
 
@@ -50,7 +52,8 @@ class _JournalScreenState
     final query = _search.text.trim().toLowerCase();
     return [
       for (final note in _notes)
-        if ((_noteFilter != 'lists' || note.items.isNotEmpty) &&
+        if (note.archived == (_noteFilter == 'archived') &&
+            (_noteFilter != 'lists' || note.items.isNotEmpty) &&
             (_noteFilter != 'pending' || note.items.any((i) => !i.done)) &&
             (query.isEmpty ||
                 note.title.toLowerCase().contains(query) ||
@@ -71,6 +74,12 @@ class _JournalScreenState
   Future<void> _load() => model.load();
   void _editNote([PersonalNote? note, bool edit = false]) =>
       openNote(context, note: note, edit: edit);
+  Future<void> _deleteNote(PersonalNote note) async {
+    final removed = await model.deleteNote(note);
+    if (!mounted || removed) return;
+    showFailure(context, model.error ?? 'No se pudo eliminar la nota.');
+  }
+
   Future<void> _habit([Habit? habit]) => editHabit(context, habit: habit);
 
   @override
@@ -89,7 +98,7 @@ class _JournalScreenState
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const PetLoader()
           : ContentWidth(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 110),
@@ -167,6 +176,7 @@ class _JournalScreenState
                           ('all', 'Todas'),
                           ('lists', 'Listas'),
                           ('pending', 'Con pendientes'),
+                          ('archived', 'Archivadas'),
                         ])
                           ChoiceChip(
                             label: Text(label),
@@ -186,7 +196,9 @@ class _JournalScreenState
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 24),
                         child: Text(
-                          'Nada coincide con tu búsqueda.',
+                          _noteFilter == 'archived'
+                              ? 'Desliza una nota hacia un lado para archivarla.'
+                              : 'Nada coincide con tu búsqueda.',
                           style: TextStyle(color: KnotesTheme.textSecondary),
                         ),
                       ),
@@ -200,7 +212,18 @@ class _JournalScreenState
                             for (final note in _visibleNotes)
                               SizedBox(
                                 width: itemWidth,
-                                child: _buildCompactNoteCard(note),
+                                child: NoteArchiveSwipe(
+                                  note: note,
+                                  onArchive: model.archiveNote,
+                                  child: NoteCard(
+                                    note: note,
+                                    onOpen: () => _editNote(note),
+                                    onEdit: () => _editNote(note, true),
+                                    onArchive: () =>
+                                        model.archiveNote(note, !note.archived),
+                                    onDelete: () => _deleteNote(note),
+                                  ),
+                                ),
                               ),
                           ],
                         );
@@ -245,6 +268,7 @@ class _JournalScreenState
                       goals: model.goals,
                       habits: _habits,
                       onMark: model.markGoal,
+                      onArchive: model.archiveGoal,
                     ),
                   ],
                 ],
@@ -333,143 +357,4 @@ class _JournalScreenState
       ),
     ],
   );
-
-  Widget _buildCompactNoteCard(PersonalNote note) {
-    final noteColor = note.colorValue != 0
-        ? Color(note.colorValue)
-        : KnotesTheme.accent;
-    final bgTint = note.colorValue != 0
-        ? noteColor.withValues(alpha: 0.08)
-        : KnotesTheme.surface;
-    final borderTint = note.colorValue != 0
-        ? noteColor.withValues(alpha: 0.35)
-        : KnotesTheme.border.withValues(alpha: 0.65);
-
-    return Material(
-      color: bgTint,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(KnotesTheme.radiusMd),
-        side: BorderSide(
-          color: borderTint,
-          width: note.colorValue != 0 ? 1.5 : 1,
-        ),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(KnotesTheme.radiusMd),
-        onTap: () => _editNote(note),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: noteColor.withValues(alpha: 0.18),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      getNoteIcon(note.iconKey),
-                      color: noteColor,
-                      size: 16,
-                    ),
-                  ),
-                  const Spacer(),
-                  PopupMenuButton<String>(
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    iconSize: 18,
-                    tooltip: 'Acciones',
-                    onSelected: (value) async {
-                      if (value == 'edit') {
-                        _editNote(note, true);
-                      } else {
-                        final removed = await model.deleteNote(note);
-                        if (!mounted) return;
-                        if (!removed) {
-                          showFailure(
-                            context,
-                            model.error ?? 'No se pudo eliminar la nota.',
-                          );
-                        }
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      menuItem('edit', Icons.edit_outlined, 'Editar'),
-                      menuItem(
-                        'delete',
-                        Icons.delete_outline_rounded,
-                        'Eliminar',
-                        danger: true,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                note.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                ),
-              ),
-              if (note.body.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(
-                  note.body,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: KnotesTheme.textSecondary,
-                    height: 1.3,
-                  ),
-                ),
-              ],
-              if (note.items.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.check_circle_outline_rounded,
-                      size: 13,
-                      color: noteColor,
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        '${note.items.where((i) => i.done).length}/${note.items.length} hechas',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: KnotesTheme.textSecondary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 6),
-              Text(
-                DateFormat('d MMM', 'es').format(note.updatedAt),
-                style: TextStyle(
-                  fontSize: 10,
-                  color: KnotesTheme.textSecondary.withValues(alpha: 0.7),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }

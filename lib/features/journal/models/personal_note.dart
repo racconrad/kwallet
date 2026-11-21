@@ -27,6 +27,7 @@ class PersonalNote {
   final String iconKey;
   final int colorValue;
   final DateTime updatedAt;
+  final bool archived;
   const PersonalNote({
     required this.id,
     required this.title,
@@ -36,6 +37,7 @@ class PersonalNote {
     this.iconKey = 'note',
     this.colorValue = 0,
     required this.updatedAt,
+    this.archived = false,
   });
   Map<String, Object> toMap() => {
     'id': id,
@@ -46,6 +48,7 @@ class PersonalNote {
     'icon_key': iconKey,
     'color_value': colorValue,
     'updated_at': updatedAt.toIso8601String(),
+    'archived': archived ? 1 : 0,
   };
 
   /// Tolerates damaged rows: bad fields fall back to safe defaults instead of
@@ -83,6 +86,7 @@ class PersonalNote {
           DateTime.tryParse(map['updated_at']?.toString() ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0),
       items: items,
+      archived: map['archived'] == 1,
     );
   }
 }

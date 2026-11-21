@@ -78,6 +78,7 @@ class DatabaseSchema {
     await migrateV8(db);
     await migrateV9(db);
     await migrateV10(db);
+    await migrateV11(db);
 
     await db.insert('app_settings', {
       'key': 'db_version',
@@ -272,7 +273,8 @@ class DatabaseSchema {
             title: 'Mis notas',
             body: oldNotes.first['value'] as String,
             updatedAt: DateTime.now(),
-          ).toMap(),
+            // The archived column only exists from v11 on.
+          ).toMap()..remove('archived'),
         );
       }
     }
@@ -282,6 +284,7 @@ class DatabaseSchema {
     if (oldVersion < 8) await migrateV8(db);
     if (oldVersion < 9) await migrateV9(db);
     if (oldVersion < 10) await migrateV10(db);
+    if (oldVersion < 11) await migrateV11(db);
     await db.insert('app_settings', {
       'key': 'db_version',
       'value': '$newVersion',
@@ -561,6 +564,20 @@ class DatabaseSchema {
         .toSet();
     if (!columns.contains('reminder_days')) {
       await db.execute('ALTER TABLE habits ADD COLUMN reminder_days TEXT');
+    }
+  }
+
+  /// Archived notes leave Home; archived goals move to the history.
+  static Future<void> migrateV11(DatabaseExecutor db) async {
+    for (final table in ['personal_notes', 'goals']) {
+      final columns = (await db.rawQuery('PRAGMA table_info($table)'))
+          .map((r) => r['name'])
+          .toSet();
+      if (!columns.contains('archived')) {
+        await db.execute(
+          'ALTER TABLE $table ADD COLUMN archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN (0,1))',
+        );
+      }
     }
   }
 

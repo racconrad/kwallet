@@ -117,6 +117,8 @@ abstract interface class JournalRepository implements Repository {
     required String expectedText,
   });
   Future<void> deleteNote(String id);
+  Future<void> setNoteArchived(String id, bool archived);
+  Future<void> setGoalArchived(String id, bool archived);
   Future<List<Habit>> getHabits();
   Future<void> saveHabit(
     String id,

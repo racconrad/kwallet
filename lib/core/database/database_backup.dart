@@ -6,7 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class DatabaseBackup {
-  static const version = 10;
+  static const version = 11;
   static const tables = [
     'accounts',
     'categories',

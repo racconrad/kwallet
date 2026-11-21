@@ -148,7 +148,7 @@ class PlanningViewModel extends ViewModel {
           .toList();
       final nextCategories = await repository.getCategories(type: 'expense');
       final nextNotes = journal != null
-          ? await journal!.getNotes()
+          ? (await journal!.getNotes()).where((n) => !n.archived).toList()
           : const <PersonalNote>[];
       final nextPayments = await repository.getPlannedExpensePayments();
       final settings = await preferences.getSettings();

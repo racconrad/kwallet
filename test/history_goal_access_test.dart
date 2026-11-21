@@ -215,6 +215,7 @@ void main() {
               goals: goals,
               habits: const [],
               onMark: (_) async => true,
+              onArchive: (_, _) async => true,
             ),
           ),
         ),
@@ -262,6 +263,7 @@ void main() {
           goals: const [],
           habits: const [],
           onMark: (_) async => true,
+          onArchive: (_, _) async => true,
         ),
       ),
     );

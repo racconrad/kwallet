@@ -7,6 +7,7 @@ import 'package:knotes/features/journal/presentation/goals_section.dart';
 import 'package:knotes/features/journal/presentation/habit_check_in.dart';
 import 'package:knotes/features/journal/presentation/journal_sheets.dart';
 import 'package:knotes/features/journal/presentation/note_preview.dart';
+import 'package:knotes/features/journal/presentation/widgets/note_archive_swipe.dart';
 import 'package:knotes/features/journal/presentation/widgets/quick_capture_field.dart';
 import 'package:knotes/features/bodega/view_models/home_view_model.dart';
 import 'package:knotes/features/bodega/presentation/widgets/home_tasks_panel.dart';
@@ -260,6 +261,7 @@ class _HomeHubState extends State<HomeHub> {
         goals: _c.goals,
         habits: _c.habits,
         onMark: _c.markGoal,
+        onArchive: _c.archiveGoal,
         limit: 2,
       ),
       TextButton.icon(
@@ -290,9 +292,19 @@ class _HomeHubState extends State<HomeHub> {
       ),
       const SizedBox(height: 12),
       for (final note in _c.notes.where((n) => n.items.isEmpty).take(3))
-        NotePreview(key: ValueKey(note.id), note: note),
+        NoteArchiveSwipe(
+          key: ValueKey(note.id),
+          note: note,
+          onArchive: _c.archiveNote,
+          child: NotePreview(note: note),
+        ),
       for (final note in _c.notes.where((n) => n.items.isNotEmpty).take(2))
-        NotePreview(key: ValueKey('list-${note.id}'), note: note),
+        NoteArchiveSwipe(
+          key: ValueKey('list-${note.id}'),
+          note: note,
+          onArchive: _c.archiveNote,
+          child: NotePreview(note: note),
+        ),
       if (_c.notes.isNotEmpty)
         TextButton.icon(
           onPressed: () => widget.onJournal(0),

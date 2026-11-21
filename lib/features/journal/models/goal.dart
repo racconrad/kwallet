@@ -11,6 +11,7 @@ class Goal {
   final DateTime endDay;
   final String? reminderTime;
   final DateTime createdAt;
+  final bool archived;
 
   const Goal({
     required this.id,
@@ -23,6 +24,7 @@ class Goal {
     required this.endDay,
     this.reminderTime,
     required this.createdAt,
+    this.archived = false,
   });
 
   bool get reached => progress >= target;
@@ -43,6 +45,7 @@ class Goal {
     endDay: endDay,
     reminderTime: reminderTime,
     createdAt: createdAt,
+    archived: archived,
   );
 
   Map<String, Object?> toMap() => {
@@ -56,6 +59,7 @@ class Goal {
     'end_day': dayKey(endDay),
     'reminder_time': reminderTime,
     'created_at': createdAt.toIso8601String(),
+    'archived': archived ? 1 : 0,
   };
 
   factory Goal.fromMap(Map<String, Object?> map) => Goal(
@@ -69,5 +73,6 @@ class Goal {
     endDay: DateTime.parse(map['end_day'] as String),
     reminderTime: map['reminder_time'] as String?,
     createdAt: DateTime.parse(map['created_at'] as String),
+    archived: map['archived'] == 1,
   );
 }

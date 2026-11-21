@@ -282,6 +282,12 @@ class HomeViewModel extends ViewModel {
   Future<bool> markGoal(Goal goal, [int delta = 1]) =>
       perform(() => journal.markGoal(goal.id, delta: delta));
 
+  Future<bool> archiveNote(PersonalNote note, bool archived) =>
+      perform(() => journal.setNoteArchived(note.id, archived));
+
+  Future<bool> archiveGoal(Goal goal, bool archived) =>
+      perform(() => journal.setGoalArchived(goal.id, archived));
+
   Future<bool> checkNote(PersonalNote note, int index, bool done) async {
     final ok = await perform(
       () => journal.setNoteItem(
@@ -381,12 +387,12 @@ class HomeViewModel extends ViewModel {
       final settings = await preferences.getSettings();
       final rates = await preferences.getCurrencyRates();
       final allocations = await finance.getBudgetAllocations(now);
-      final xp = await journal.getExperience();
       final notes = await journal.getNotes();
       final habits = await journal.getHabits();
       final quickExpenses = await finance.getQuickExpenses();
       final spent = await finance.getPeriodSpending(now);
       final goals = await journal.getGoals();
+      final xp = await journal.getExperience();
       if (!isCurrent(version)) return;
       _reward = _loaded ? math.max(0, xp - _xp) : 0;
       _accountCurrencies = Map.unmodifiable({
@@ -408,7 +414,7 @@ class HomeViewModel extends ViewModel {
       _rates = Map.unmodifiable(rates);
       _allocations = Map.unmodifiable(allocations);
       _spent = Map.unmodifiable(spent);
-      _notes = List.unmodifiable(notes);
+      _notes = List.unmodifiable(notes.where((n) => !n.archived));
       _habits = List.unmodifiable(habits);
       _goals = List.unmodifiable(goals);
       _quickExpenses = List.unmodifiable(quickExpenses);

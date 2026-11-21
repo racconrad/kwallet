@@ -60,6 +60,7 @@ class JournalActionsViewModel extends ViewModel {
           endDay: endDay,
           reminderTime: reminderTime,
           createdAt: original?.createdAt ?? DateTime.now(),
+          archived: original?.archived ?? false,
         ),
       ),
     );
@@ -80,6 +81,10 @@ class JournalActionsViewModel extends ViewModel {
     return perform(() => repository.saveNote(note));
   }
 
+  Future<bool> archiveNote(PersonalNote note, bool archived) =>
+      perform(() => repository.setNoteArchived(note.id, archived));
+  Future<bool> archiveGoal(Goal goal, bool archived) =>
+      perform(() => repository.setGoalArchived(goal.id, archived));
   Future<bool> deleteHabit(Habit habit) =>
       perform(() => repository.deleteHabit(habit.id));
   Future<bool> deleteNote(PersonalNote note) =>
@@ -121,6 +126,7 @@ class JournalActionsViewModel extends ViewModel {
       iconKey: iconKey ?? original?.iconKey ?? 'note',
       colorValue: colorValue ?? original?.colorValue ?? 0,
       updatedAt: DateTime.now(),
+      archived: original?.archived ?? false,
     );
     return perform(() => repository.saveNote(note));
   }
@@ -142,6 +148,7 @@ class JournalActionsViewModel extends ViewModel {
   );
   Future<bool> completeHabit(Habit habit, DateTime date) =>
       markDays([habit.id], [date], completed: true, mood: 'happy');
+
   Future<bool> completePending(List<Habit> habits, DateTime day) => markDays(
     habits.where((h) => h.logFor(day) == null).map((h) => h.id),
     [day],
