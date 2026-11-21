@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:knotes/core/widgets/pet_loader.dart';
 import 'package:knotes/app/app_dependencies.dart';
 import 'package:knotes/core/mvvm/view_model_state.dart';
 import 'package:knotes/core/models/currency_conversion.dart';
@@ -193,7 +194,7 @@ class _SettingsScreenState
             : null,
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const PetLoader()
           : ContentWidth(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 110),

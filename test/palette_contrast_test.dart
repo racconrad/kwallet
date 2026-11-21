@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knotes/core/theme/knotes_palette.dart';
 import 'package:knotes/core/theme/knotes_theme.dart';
+import 'package:knotes/features/journal/models/personal_note.dart';
 
 double _contrast(Color a, Color b) {
   final la = a.computeLuminance(), lb = b.computeLuminance();
@@ -27,6 +28,17 @@ void main() {
           greaterThan(4.5),
         );
         expect(_contrast(KnotesTheme.onPop, KnotesTheme.pop), greaterThan(4.5));
+        expect(
+          _contrast(KnotesTheme.textPrimary, KnotesTheme.popLight),
+          greaterThan(7),
+        );
+        expect(_contrast(KnotesTheme.border, bg), greaterThan(3));
+        for (final (value, _) in noteColors) {
+          expect(
+            _contrast(KnotesTheme.readable(Color(value)), bg),
+            greaterThan(3),
+          );
+        }
       });
     }
   }

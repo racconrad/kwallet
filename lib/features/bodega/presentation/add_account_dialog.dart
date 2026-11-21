@@ -12,6 +12,7 @@ import 'package:knotes/features/bodega/view_models/account_editor_view_model.dar
 import 'package:knotes/core/theme/knotes_theme.dart';
 import 'package:knotes/features/bodega/models/account.dart';
 import 'package:knotes/core/widgets/menu_label.dart';
+import 'package:knotes/core/widgets/finance_widgets.dart';
 
 class AddAccountDialog extends StatefulWidget {
   final String currency;
@@ -158,9 +159,9 @@ class _AddAccountDialogState
   }
 
   @override
-  Widget build(BuildContext context) => Dialog(
-    child: SizedBox(
-      width: 480,
+  Widget build(BuildContext context) => SafeArea(
+    child: ContentWidth(
+      width: 560,
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(

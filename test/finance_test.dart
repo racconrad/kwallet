@@ -713,6 +713,8 @@ void main() {
       await tester.pumpAndSettle();
       await capture('$name-accounts');
       await tester.ensureVisible(find.text('Notas').first);
+      // The shorter pet stage leaves the tabs above the fold after the drag.
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Notas').first);
       await tester.pumpAndSettle();
       expect(

@@ -1,3 +1,4 @@
+import 'package:knotes/core/widgets/pet_loader.dart';
 import 'package:knotes/core/theme/category_visuals.dart';
 
 import 'package:flutter/material.dart';
@@ -307,7 +308,7 @@ class _MovementsScreenState
             return Padding(
               padding: const EdgeInsets.all(20),
               child: _loading
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const PetLoader()
                   : _more
                   ? TextButton(
                       onPressed: () => _load(next: true),

@@ -121,11 +121,6 @@ class _PlanSheetState extends ViewModelState<PlanSheet, PlanEditorViewModel> {
                 style: KnotesTheme.fontTitle.copyWith(fontSize: 20),
               ),
             ),
-            IconButton(
-              tooltip: 'Cerrar',
-              onPressed: () => Navigator.pop(context),
-              icon: Icon(Icons.close),
-            ),
           ],
         ),
         SwitchListTile(

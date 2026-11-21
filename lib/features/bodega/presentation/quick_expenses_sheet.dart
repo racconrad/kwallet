@@ -6,7 +6,9 @@ import 'package:uuid/uuid.dart';
 
 import 'package:knotes/core/theme/knotes_theme.dart';
 import 'package:knotes/core/widgets/finance_widgets.dart';
+import 'package:knotes/core/widgets/full_screen_route.dart';
 import 'package:knotes/core/widgets/pet_visual_toast.dart';
+import 'package:knotes/core/widgets/undo_snack.dart';
 import 'package:knotes/features/bodega/models/quick_expense.dart';
 import 'package:knotes/features/bodega/view_models/home_view_model.dart';
 import 'package:knotes/core/widgets/menu_label.dart';
@@ -24,6 +26,7 @@ class QuickExpensesSheet extends StatefulWidget {
 
 class _QuickExpensesSheetState extends State<QuickExpensesSheet> {
   HomeViewModel get _controller => widget.controller;
+  bool _busy = false;
 
   IconData _iconFor(String key) => switch (key) {
     'food' => Icons.restaurant_rounded,
@@ -37,6 +40,8 @@ class _QuickExpensesSheetState extends State<QuickExpensesSheet> {
   };
 
   Future<void> _execute(QuickExpense qe) async {
+    if (_busy) return;
+    _busy = true;
     HapticFeedback.lightImpact();
     final record = await _controller.logQuickExpense(
       title: qe.title,
@@ -44,6 +49,7 @@ class _QuickExpensesSheetState extends State<QuickExpensesSheet> {
       categoryId: qe.categoryId,
       accountId: qe.accountId,
     );
+    if (record == null) _busy = false;
 
     if (record != null && mounted) {
       Navigator.pop(context);
@@ -58,20 +64,11 @@ class _QuickExpensesSheetState extends State<QuickExpensesSheet> {
         type: PetVisualToastType.expense,
         badgeValue: '-${KnotesTheme.formatCurrency(qe.amount, currency)}',
       );
-      ScaffoldMessenger.of(context).clearSnackBars();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 3),
-          behavior: SnackBarBehavior.floating,
-          content: Text(
+      showUndoSnack(
+        context,
+        message:
             '${qe.title} (${KnotesTheme.formatCurrency(qe.amount, currency)}) registrado',
-          ),
-          action: SnackBarAction(
-            label: 'Deshacer',
-            textColor: KnotesTheme.accent,
-            onPressed: () => _controller.voidMovement(record),
-          ),
-        ),
+        onUndo: () => _controller.voidMovement(record),
       );
     }
   }
@@ -88,123 +85,125 @@ class _QuickExpensesSheetState extends State<QuickExpensesSheet> {
     String? accountId = item?.accountId;
     String iconKey = item?.iconKey ?? 'bolt';
 
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: Text(
-            item == null ? 'Nuevo gasto rápido' : 'Editar gasto rápido',
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: titleController,
-                  decoration: const InputDecoration(
-                    labelText: 'Nombre / Título',
-                  ),
+    showFullScreen<void>(
+      context,
+      (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => SheetBody(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                item == null ? 'Nuevo gasto rápido' : 'Editar gasto rápido',
+                style: KnotesTheme.fontTitle.copyWith(fontSize: 22),
+              ),
+              const SizedBox(height: 18),
+              TextField(
+                controller: titleController,
+                decoration: const InputDecoration(labelText: 'Nombre / Título'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: amountController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: amountController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: 'Monto',
-                    prefixText:
-                        '${CurrencyConversion.symbol(_controller.currency)} ',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  borderRadius: dropdownRadius,
-                  isExpanded: true,
-                  icon: const Icon(Icons.expand_more_rounded),
-                  initialValue: categoryId,
-                  decoration: const InputDecoration(labelText: 'Categoría'),
-                  items: [
-                    for (final cat in _controller.categories.values)
-                      DropdownMenuItem(
-                        value: cat.id,
-                        child: MenuLabel(cat.iconData, cat.name),
-                      ),
-                  ],
-                  onChanged: (val) =>
-                      setDialogState(() => categoryId = val ?? categoryId),
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String?>(
-                  borderRadius: dropdownRadius,
-                  isExpanded: true,
-                  icon: const Icon(Icons.expand_more_rounded),
-                  initialValue: accountId,
-                  decoration: const InputDecoration(
-                    labelText: 'Cuenta a debitar',
-                  ),
-                  items: [
-                    const DropdownMenuItem(
-                      value: null,
-                      child: MenuLabel(
-                        Icons.star_outline_rounded,
-                        'Cuenta principal',
-                      ),
-                    ),
-                    for (final acc in _controller.accounts)
-                      DropdownMenuItem(
-                        value: acc.id,
-                        child: MenuLabel(
-                          acc.iconData,
-                          acc.name,
-                          color: acc.displayColor,
-                        ),
-                      ),
-                  ],
-                  onChanged: (val) => setDialogState(() => accountId = val),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            if (item != null)
-              TextButton(
-                onPressed: () async {
-                  Navigator.pop(ctx);
-                  await _controller.deleteQuickExpense(item.id);
-                  if (mounted) setState(() {});
-                },
-                child: Text(
-                  'Eliminar',
-                  style: TextStyle(color: KnotesTheme.expenseRed),
+                decoration: InputDecoration(
+                  labelText: 'Monto',
+                  prefixText:
+                      '${CurrencyConversion.symbol(_controller.currency)} ',
                 ),
               ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                final amt = double.tryParse(amountController.text) ?? 0.0;
-                final title = titleController.text.trim();
-                if (title.isEmpty || amt <= 0) return;
-                Navigator.pop(ctx);
-                await _controller.saveQuickExpense(
-                  QuickExpense(
-                    id: item?.id ?? const Uuid().v4(),
-                    title: title,
-                    amount: amt,
-                    categoryId: categoryId,
-                    accountId: accountId,
-                    iconKey: iconKey,
-                    createdAt: item?.createdAt ?? DateTime.now(),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                borderRadius: dropdownRadius,
+                isExpanded: true,
+                icon: const Icon(Icons.expand_more_rounded),
+                initialValue: categoryId,
+                decoration: const InputDecoration(labelText: 'Categoría'),
+                items: [
+                  for (final cat in _controller.categories.values)
+                    DropdownMenuItem(
+                      value: cat.id,
+                      child: MenuLabel(cat.iconData, cat.name),
+                    ),
+                ],
+                onChanged: (val) =>
+                    setDialogState(() => categoryId = val ?? categoryId),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String?>(
+                borderRadius: dropdownRadius,
+                isExpanded: true,
+                icon: const Icon(Icons.expand_more_rounded),
+                initialValue: accountId,
+                decoration: const InputDecoration(
+                  labelText: 'Cuenta a debitar',
+                ),
+                items: [
+                  const DropdownMenuItem(
+                    value: null,
+                    child: MenuLabel(
+                      Icons.star_outline_rounded,
+                      'Cuenta principal',
+                    ),
                   ),
-                );
-                if (mounted) setState(() {});
-              },
-              child: const Text('Guardar'),
-            ),
-          ],
+                  for (final acc in _controller.accounts)
+                    DropdownMenuItem(
+                      value: acc.id,
+                      child: MenuLabel(
+                        acc.iconData,
+                        acc.name,
+                        color: acc.displayColor,
+                      ),
+                    ),
+                ],
+                onChanged: (val) => setDialogState(() => accountId = val),
+              ),
+              const SizedBox(height: 24),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  if (item != null)
+                    TextButton(
+                      onPressed: () async {
+                        Navigator.pop(ctx);
+                        await _controller.deleteQuickExpense(item.id);
+                        if (mounted) setState(() {});
+                      },
+                      child: Text(
+                        'Eliminar',
+                        style: TextStyle(color: KnotesTheme.expenseRed),
+                      ),
+                    ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Cancelar'),
+                  ),
+                  FilledButton(
+                    onPressed: () async {
+                      final amt = double.tryParse(amountController.text) ?? 0.0;
+                      final title = titleController.text.trim();
+                      if (title.isEmpty || amt <= 0) return;
+                      Navigator.pop(ctx);
+                      await _controller.saveQuickExpense(
+                        QuickExpense(
+                          id: item?.id ?? const Uuid().v4(),
+                          title: title,
+                          amount: amt,
+                          categoryId: categoryId,
+                          accountId: accountId,
+                          iconKey: iconKey,
+                          createdAt: item?.createdAt ?? DateTime.now(),
+                        ),
+                      );
+                      if (mounted) setState(() {});
+                    },
+                    child: const Text('Guardar'),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

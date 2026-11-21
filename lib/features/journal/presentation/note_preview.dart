@@ -33,13 +33,16 @@ class _NotePreviewState
   @override
   Widget build(BuildContext context) {
     final noteColor = widget.note.colorValue != 0
-        ? Color(widget.note.colorValue)
+        ? KnotesTheme.readable(Color(widget.note.colorValue))
         : KnotesTheme.accent;
     final bgTint = widget.note.colorValue != 0
-        ? noteColor.withValues(alpha: 0.08)
+        ? Color.alphaBlend(
+            noteColor.withValues(alpha: 0.12),
+            KnotesTheme.surface,
+          )
         : KnotesTheme.surface;
     final borderTint = widget.note.colorValue != 0
-        ? noteColor.withValues(alpha: 0.35)
+        ? noteColor.withValues(alpha: 0.55)
         : KnotesTheme.border.withValues(alpha: 0.65);
 
     return Padding(

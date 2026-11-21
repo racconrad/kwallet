@@ -5,6 +5,7 @@ import 'package:knotes/app/app_dependencies.dart';
 import 'package:knotes/app/app_scope.dart';
 import 'package:knotes/app/app_view_model.dart';
 import 'package:knotes/core/theme/knotes_theme.dart';
+import 'package:knotes/core/widgets/kitty_companion.dart';
 import 'package:knotes/features/welcome/presentation/launch_screen.dart';
 
 void main() {
@@ -31,6 +32,7 @@ class _KnotesAppState extends State<KnotesApp> with WidgetsBindingObserver {
   }
 
   void _appearance() {
+    KittyCompanionWidget.appSettings = _model.settings;
     KnotesTheme.configure(
       _model.settings,
       WidgetsBinding.instance.platformDispatcher.platformBrightness,

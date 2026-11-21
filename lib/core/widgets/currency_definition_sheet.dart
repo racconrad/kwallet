@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 
 import 'package:knotes/core/models/currency_conversion.dart';
 import 'package:knotes/core/widgets/finance_widgets.dart';
+import 'package:knotes/core/widgets/full_screen_route.dart';
 
 Future<(String, String)?> defineCurrency(
   BuildContext context, {
   Iterable<String> existing = const [],
-}) => showModalBottomSheet<(String, String)>(
-  context: context,
-  isScrollControlled: true,
-  builder: (_) => _CurrencyDefinitionSheet(existing: existing),
+}) => showFullScreen<(String, String)>(
+  context,
+  (_) => _CurrencyDefinitionSheet(existing: existing),
 );
 
 class _CurrencyDefinitionSheet extends StatefulWidget {

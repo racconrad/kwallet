@@ -69,9 +69,12 @@ class _HabitCardState
     final log = widget.habit.logFor(widget.day);
     final done = log?.completed == true;
     final reduced = MediaQuery.disableAnimationsOf(context);
-    final habitColor = Color(widget.habit.colorValue);
-    final bgTint = habitColor.withValues(alpha: 0.08);
-    final borderTint = habitColor.withValues(alpha: 0.35);
+    final habitColor = KnotesTheme.readable(Color(widget.habit.colorValue));
+    final bgTint = Color.alphaBlend(
+      habitColor.withValues(alpha: 0.12),
+      KnotesTheme.surface,
+    );
+    final borderTint = habitColor.withValues(alpha: 0.55);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),

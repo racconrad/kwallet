@@ -6,9 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'package:knotes/core/models/pet_species.dart';
 import 'package:knotes/core/theme/knotes_theme.dart';
-import 'package:knotes/core/widgets/finance_widgets.dart';
 import 'package:knotes/core/widgets/kitty_companion.dart';
-import 'package:knotes/core/widgets/pet_visual_toast.dart';
 import 'package:knotes/features/bodega/view_models/home_view_model.dart';
 import 'package:knotes/features/bodega/presentation/widgets/pet_dialogue_bubble.dart';
 
@@ -31,7 +29,15 @@ class _PetHeroCardState extends State<PetHeroCard>
   Timer? _annoyedTimer;
   Timer? _celebrateTimer;
 
-  static const double _groundY = 0.74;
+  // The sprite box rests on the stage floor; its feet sit just inside the
+  // ground bar because the art leaves 3 of 32 rows empty below them.
+  static const double _groundY = 1;
+  static const double _spriteSize = 92;
+  static const double _stageHeight = 168;
+  // Height of the feet above the stage floor: ground bar and shadow centre here.
+  static const double _feetPx = _spriteSize * 3 / 32;
+  static const double _hopPx = 22;
+  static const _feet = Alignment(0, .8125);
   double _xPos = 0.0;
   double _yPos = _groundY; // ground level
   double _targetX = 0.0;
@@ -40,9 +46,22 @@ class _PetHeroCardState extends State<PetHeroCard>
   bool _isCelebrating = false;
   bool _isGrabbed = false;
   bool _isAnnoyed = false;
+  bool _pressed = false;
+  double _tilt = 0;
+  double _pingX = 0;
+  Timer? _tiltTimer;
   String? _lastWidgetState;
   PetActivity? _spriteActivity;
   bool _earnedXpThisPet = false;
+  bool _showStatus = false;
+  Timer? _statusTimer;
+  late final AnimationController _squashAnim;
+  late final AnimationController _hopAnim;
+  late final AnimationController _pingAnim;
+
+  bool get _moving =>
+      _currentActivity == PetActivity.walk ||
+      _currentActivity == PetActivity.run;
 
   // Particle animations
   late final AnimationController _particleAnim;
@@ -75,7 +94,41 @@ class _PetHeroCardState extends State<PetHeroCard>
           if (mounted) setState(() {});
         });
 
+    _squashAnim = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 520),
+      value: 1,
+    );
+
+    _hopAnim = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 360),
+    );
+    _pingAnim = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 600),
+    );
+
     _scheduleNextRoam();
+  }
+
+  void _squash() {
+    if (!MediaQuery.disableAnimationsOf(context)) _squashAnim.forward(from: 0);
+  }
+
+  /// A small jump of joy; the landing squash closes it.
+  void _hop() {
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    _hopAnim.forward(from: 0).whenComplete(() {
+      if (mounted) _squash();
+    });
+  }
+
+  /// Marks where the user tapped the ground, then sends the pet there.
+  void _callPet(double dx, double stageWidth) {
+    _pingX = dx;
+    if (!MediaQuery.disableAnimationsOf(context)) _pingAnim.forward(from: 0);
+    _walkTo((dx - _spriteSize / 2) / (stageWidth - _spriteSize) * 2 - 1);
   }
 
   void _scheduleNextRoam() {
@@ -101,7 +154,7 @@ class _PetHeroCardState extends State<PetHeroCard>
       // Pick next activity: walk, idle, curious (play), sleep, relax
       final choice = random.nextDouble();
       if (choice < 0.45) {
-        _startAutonomousWalk();
+        _walkTo(random.nextDouble() * 2 - 1);
       } else if (choice < 0.70) {
         setState(() {
           _currentActivity = PetActivity.curious;
@@ -121,48 +174,52 @@ class _PetHeroCardState extends State<PetHeroCard>
     });
   }
 
-  void _startAutonomousWalk() {
-    final random = math.Random();
-    _targetX = (random.nextDouble() * 1.7) - 0.85; // between -0.85 and 0.85
-    final movingRight = _targetX > _xPos;
-
-    setState(() {
-      _currentActivity = PetActivity.walk;
-      _movingRight = movingRight;
-    });
-
+  /// Walks to [target]; long distances turn into a run. Also the answer to a
+  /// tap on the ground, so it interrupts whatever the pet was doing.
+  void _walkTo(double target) {
+    if (_isGrabbed) return;
+    _roamTimer?.cancel();
+    _annoyedTimer?.cancel();
+    _celebrateTimer?.cancel();
     _walkStepTimer?.cancel();
-    _walkStepTimer = Timer.periodic(const Duration(milliseconds: 180), (timer) {
+    _targetX = target.clamp(-1.0, 1.0);
+    final run = (_targetX - _xPos).abs() > 0.9;
+    final step = run ? 0.045 : 0.02;
+    setState(() {
+      _isAnnoyed = false;
+      _isCelebrating = false;
+      _currentActivity = run ? PetActivity.run : PetActivity.walk;
+      _movingRight = _targetX > _xPos;
+    });
+    _walkStepTimer = Timer.periodic(const Duration(milliseconds: 60), (timer) {
       if (!mounted || _isGrabbed || _isAnnoyed || _isCelebrating) {
         timer.cancel();
         return;
       }
-
       final diff = _targetX - _xPos;
-      if (diff.abs() < 0.05) {
-        timer.cancel();
-        setState(() {
-          _xPos = _targetX;
-          _currentActivity = random.nextBool()
+      final arrived = diff.abs() <= step;
+      if (arrived) timer.cancel();
+      setState(() {
+        _xPos = arrived ? _targetX : _xPos + diff.sign * step;
+        if (arrived) {
+          _currentActivity = math.Random().nextBool()
               ? PetActivity.idle
               : PetActivity.curious;
-        });
-        _scheduleNextRoam();
-      } else {
-        final step = diff > 0 ? 0.04 : -0.04;
-        setState(() {
-          _xPos = (_xPos + step).clamp(-0.88, 0.88);
-        });
-      }
+        }
+      });
+      if (arrived) _scheduleNextRoam();
     });
   }
 
   Future<void> _giveAffection() async {
     HapticFeedback.lightImpact();
+    _hop();
     _annoyedTimer?.cancel();
     _celebrateTimer?.cancel();
 
     final awarded = await widget.controller.petCompanion(2);
+    if (!mounted) return;
+    _walkStepTimer?.cancel();
 
     // Generate affection particles: hearts and sparkles
     _particles.clear();
@@ -193,15 +250,15 @@ class _PetHeroCardState extends State<PetHeroCard>
       _isCelebrating = true;
       _isAnnoyed = false;
       _earnedXpThisPet = awarded;
+      _showStatus = true;
+      if (_moving) _currentActivity = PetActivity.idle;
     });
 
-    if (mounted) {
-      PetVisualToast.show(
-        context,
-        type: awarded ? PetVisualToastType.xp : PetVisualToastType.affection,
-        badgeValue: awarded ? '+2 XP' : null,
-      );
-    }
+    // One bubble at a time: repeated taps only restart its timer.
+    _statusTimer?.cancel();
+    _statusTimer = Timer(const Duration(milliseconds: 2600), () {
+      if (mounted) setState(() => _showStatus = false);
+    });
 
     _celebrateTimer = Timer(const Duration(milliseconds: 2200), () {
       if (mounted) {
@@ -216,13 +273,17 @@ class _PetHeroCardState extends State<PetHeroCard>
 
   void _handlePetDropped(bool wasMoved) {
     widget.onHoldChanged?.call(false);
-    HapticFeedback.mediumImpact();
+    wasMoved ? HapticFeedback.mediumImpact() : HapticFeedback.selectionClick();
+    _tiltTimer?.cancel();
     _roamTimer?.cancel();
     _walkStepTimer?.cancel();
     _annoyedTimer?.cancel();
 
+    _squash();
     setState(() {
       _isGrabbed = false;
+      _pressed = false;
+      _tilt = 0;
       _yPos = _groundY; // return to ground level
       if (wasMoved) {
         _isAnnoyed = true;
@@ -267,6 +328,11 @@ class _PetHeroCardState extends State<PetHeroCard>
     _walkStepTimer?.cancel();
     _annoyedTimer?.cancel();
     _celebrateTimer?.cancel();
+    _statusTimer?.cancel();
+    _tiltTimer?.cancel();
+    _hopAnim.dispose();
+    _pingAnim.dispose();
+    _squashAnim.dispose();
     _particleAnim.dispose();
     _annoyedAnim.dispose();
     super.dispose();
@@ -289,7 +355,9 @@ class _PetHeroCardState extends State<PetHeroCard>
         controller.totalHabitsToday > 0 && controller.pendingHabitsCount == 0;
     final isSleepingTime = hour >= 22 || hour < 7 || (hour >= 14 && hour < 16);
 
-    final defaultActivity = isSleepingTime
+    final defaultActivity = _moving
+        ? _currentActivity
+        : isSleepingTime
         ? PetActivity.sleep
         : (allHabitsDone ? PetActivity.celebrate : _currentActivity);
 
@@ -318,112 +386,59 @@ class _PetHeroCardState extends State<PetHeroCard>
       });
     }
 
-    // Dynamic shadow: shrinks and fades when lifted high towards the ceiling
-    final liftRatio = ((_groundY - _yPos) / 1.5).clamp(0.0, 1.0);
-    final shadowWidth = 56.0 - (liftRatio * 32.0);
-    final shadowHeight = 8.0 - (liftRatio * 4.5);
-    final shadowOpacity = (0.28 - (liftRatio * 0.20)).clamp(0.05, 0.28);
-
-    return LedgerPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              Chip(
-                avatar: Icon(
-                  Icons.pets_rounded,
-                  size: 14,
-                  color: KnotesTheme.accent,
-                ),
-                label: Text(
-                  petName.toUpperCase(),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.1,
-                    color: KnotesTheme.textPrimary,
-                  ),
-                ),
-                backgroundColor: KnotesTheme.surfaceContainer.withValues(
-                  alpha: 0.5,
-                ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _stage(
+          controller: controller,
+          effectiveActivity: effectiveActivity,
+          growthStage: growthStage,
+          allHabitsDone: allHabitsDone,
+          xpProgress: xpProgress,
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Flexible(
+              child: Text(
+                petName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: KnotesTheme.fontTitle.copyWith(fontSize: 15),
               ),
-              Chip(
-                avatar: Icon(
-                  growthStage == PetGrowthStage.master
-                      ? Icons.stars_rounded
-                      : Icons.auto_awesome_rounded,
-                  color: KnotesTheme.accent,
-                  size: 13,
-                ),
-                label: Text(
-                  '${growthStage.title} • Nv. $level',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: KnotesTheme.accent,
-                  ),
-                ),
-                backgroundColor: KnotesTheme.accentLight,
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          _stage(
-            controller: controller,
-            effectiveActivity: effectiveActivity,
-            growthStage: growthStage,
-            allHabitsDone: allHabitsDone,
-            shadowWidth: shadowWidth,
-            shadowHeight: shadowHeight,
-            shadowOpacity: shadowOpacity,
-          ),
-          const SizedBox(height: 12),
-
-          // XP progress towards next level
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: xpProgress,
-              minHeight: 6,
-              backgroundColor: KnotesTheme.border.withValues(alpha: 0.2),
-              valueColor: AlwaysStoppedAnimation<Color>(KnotesTheme.accent),
             ),
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              Text(
-                'Nv. $level',
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: KnotesTheme.popLight,
+                borderRadius: BorderRadius.circular(KnotesTheme.radiusSm),
+              ),
+              child: Text(
+                '${growthStage.title} · Nv. $level',
                 style: TextStyle(
                   fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: KnotesTheme.accent,
+                  fontWeight: FontWeight.w800,
+                  color: KnotesTheme.textPrimary,
                 ),
               ),
-              Text(
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
                 '${100 - xpInCurrentLevel} XP para subir',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
                 style: TextStyle(
                   fontSize: 11,
                   color: KnotesTheme.textSecondary,
                 ),
               ),
-            ],
-          ),
-        ],
-      ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import 'package:knotes/core/widgets/pet_loader.dart';
 import 'package:knotes/app/app_dependencies.dart';
 import 'package:knotes/core/mvvm/view_model_state.dart';
 import 'package:knotes/core/theme/category_visuals.dart';
@@ -77,7 +78,7 @@ class _StatisticsScreenState
               ),
               const SizedBox(height: 20),
               if (model.loading)
-                const Center(child: CircularProgressIndicator())
+                const PetLoader()
               else if (model.error != null) ...[
                 Text(model.error!),
                 TextButton.icon(

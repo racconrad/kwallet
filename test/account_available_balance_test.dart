@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:knotes/core/widgets/full_screen_route.dart';
 import 'package:knotes/app/app_dependencies.dart';
 import 'package:knotes/app/app_scope.dart';
 import 'package:knotes/core/database/database_backup.dart';
@@ -283,9 +284,9 @@ void main() {
                 home: Scaffold(
                   body: Builder(
                     builder: (context) => TextButton(
-                      onPressed: () => showDialog<void>(
-                        context: context,
-                        builder: (_) => AddAccountDialog(account: stored),
+                      onPressed: () => showFullScreen<void>(
+                        context,
+                        (_) => AddAccountDialog(account: stored),
                       ),
                       child: const Text('Abrir cuenta'),
                     ),

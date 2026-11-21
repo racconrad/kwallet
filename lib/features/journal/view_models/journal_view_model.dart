@@ -21,8 +21,8 @@ class JournalViewModel extends JournalActionsViewModel {
       final nextNotes = await repository.getNotes();
       final nextHabits = await repository.getHabits();
       final nextSettings = await preferences.getSettings();
-      final nextXp = await repository.getExperience();
       final nextGoals = await repository.getGoals();
+      final nextXp = await repository.getExperience();
       if (!isCurrent(request)) return;
       notes = List.unmodifiable(nextNotes);
       habits = List.unmodifiable(nextHabits);

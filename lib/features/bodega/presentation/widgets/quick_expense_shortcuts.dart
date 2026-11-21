@@ -1,15 +1,36 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:knotes/core/theme/knotes_theme.dart';
 import 'package:knotes/core/widgets/finance_widgets.dart';
 import 'package:knotes/core/widgets/pet_visual_toast.dart';
+import 'package:knotes/core/widgets/undo_snack.dart';
 import 'package:knotes/features/bodega/view_models/home_view_model.dart';
 
-class QuickExpenseShortcuts extends StatelessWidget {
+class QuickExpenseShortcuts extends StatefulWidget {
   final HomeViewModel controller;
 
   const QuickExpenseShortcuts({super.key, required this.controller});
+
+  @override
+  State<QuickExpenseShortcuts> createState() => _QuickExpenseShortcutsState();
+}
+
+class _QuickExpenseShortcutsState extends State<QuickExpenseShortcuts> {
+  // Chips stay disabled briefly after a tap so a double press logs one expense.
+  static const _cooldown = Duration(milliseconds: 1500);
+  bool _locked = false;
+  Timer? _unlock;
+
+  HomeViewModel get controller => widget.controller;
+
+  @override
+  void dispose() {
+    _unlock?.cancel();
+    super.dispose();
+  }
 
   Future<void> _trigger(
     BuildContext context, {
@@ -18,6 +39,11 @@ class QuickExpenseShortcuts extends StatelessWidget {
     required String categoryId,
     String? accountId,
   }) async {
+    if (_locked) return;
+    setState(() => _locked = true);
+    _unlock = Timer(_cooldown, () {
+      if (mounted) setState(() => _locked = false);
+    });
     HapticFeedback.lightImpact();
     final record = await controller.logQuickExpense(
       title: title,
@@ -34,22 +60,11 @@ class QuickExpenseShortcuts extends StatelessWidget {
         type: PetVisualToastType.expense,
         badgeValue: '-${KnotesTheme.formatCurrency(amount, currency)}',
       );
-      ScaffoldMessenger.of(context).clearSnackBars();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 3),
-          behavior: SnackBarBehavior.floating,
-          content: Text(
+      showUndoSnack(
+        context,
+        message:
             '$title (${KnotesTheme.formatCurrency(amount, currency)}) registrado',
-          ),
-          action: SnackBarAction(
-            label: 'Deshacer',
-            textColor: KnotesTheme.accent,
-            onPressed: () {
-              controller.voidMovement(record);
-            },
-          ),
-        ),
+        onUndo: () => controller.voidMovement(record),
       );
     }
   }
@@ -107,13 +122,15 @@ class QuickExpenseShortcuts extends StatelessWidget {
                     side: BorderSide(
                       color: KnotesTheme.border.withValues(alpha: 0.35),
                     ),
-                    onPressed: () => _trigger(
-                      context,
-                      title: item.title,
-                      amount: item.amount,
-                      categoryId: item.categoryId,
-                      accountId: item.accountId,
-                    ),
+                    onPressed: _locked
+                        ? null
+                        : () => _trigger(
+                            context,
+                            title: item.title,
+                            amount: item.amount,
+                            categoryId: item.categoryId,
+                            accountId: item.accountId,
+                          ),
                   ),
                   const SizedBox(width: 8),
                 ],

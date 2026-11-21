@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:knotes/core/theme/knotes_theme.dart';
 import 'package:knotes/core/widgets/database_error_view.dart';
-import 'package:knotes/core/widgets/kitty_companion.dart';
+import 'package:knotes/core/widgets/pet_loader.dart';
 
 class PetLoadingScreen extends StatefulWidget {
   final Map<String, String> settings;
@@ -113,68 +113,13 @@ class _PetLoadingScreenState extends State<PetLoadingScreen> {
                 children: [
                   Text(
                     'knotes',
-                    style: KnotesTheme.fontTitle.copyWith(
-                      fontSize: 30,
-                      letterSpacing: -0.5,
+                    style: KnotesTheme.fontDisplay.copyWith(
+                      fontSize: 34,
+                      color: KnotesTheme.accent,
                     ),
                   ),
                   const SizedBox(height: 24),
-                  SizedBox(
-                    width: 140,
-                    height: 130,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      clipBehavior: Clip.none,
-                      children: [
-                        Positioned(
-                          bottom: 2,
-                          child: Container(
-                            width: 86,
-                            height: 18,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.rectangle,
-                              borderRadius: const BorderRadius.all(
-                                Radius.elliptical(86, 18),
-                              ),
-                              gradient: RadialGradient(
-                                colors: [
-                                  KnotesTheme.accent.withValues(alpha: 0.22),
-                                  Colors.transparent,
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          bottom: 8,
-                          child: KittyCompanionWidget(
-                            settings: widget.settings,
-                            size: 104,
-                            activity: PetActivity.walk,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Container(
-                    width: 130,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: KnotesTheme.surfaceContainer.withValues(
-                        alpha: 0.8,
-                      ),
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(3),
-                      child: LinearProgressIndicator(
-                        value: animationsDisabled ? 0.6 : null,
-                        backgroundColor: Colors.transparent,
-                        color: KnotesTheme.accent,
-                      ),
-                    ),
-                  ),
+                  PetLoader(settings: widget.settings, size: 104),
                   const SizedBox(height: 16),
                   AnimatedSwitcher(
                     duration: Duration(

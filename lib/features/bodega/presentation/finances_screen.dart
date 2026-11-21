@@ -15,6 +15,7 @@ import 'package:knotes/features/bodega/view_models/home_view_model.dart';
 import 'package:knotes/features/bodega/presentation/movements_screen.dart';
 import 'package:knotes/features/bodega/presentation/widgets/budget_panel.dart';
 import 'package:knotes/features/bodega/presentation/widgets/movement_tile.dart';
+import 'package:knotes/core/widgets/full_screen_route.dart';
 
 class FinancesScreen extends StatelessWidget {
   final HomeViewModel controller;
@@ -154,9 +155,9 @@ class FinancesScreen extends StatelessWidget {
                   TextButton.icon(
                     icon: const Icon(Icons.add_rounded),
                     label: const Text('Nueva meta'),
-                    onPressed: () => showDialog(
-                      context: context,
-                      builder: (_) => AddAccountDialog(
+                    onPressed: () => showFullScreen(
+                      context,
+                      (_) => AddAccountDialog(
                         currency: controller.currency,
                         initialType: 'vault',
                       ),
@@ -194,10 +195,9 @@ class FinancesScreen extends StatelessWidget {
                   trailing: TextButton(
                     onPressed: controller.accounts.length < 2
                         ? null
-                        : () => showModalBottomSheet(
-                            context: context,
-                            isScrollControlled: true,
-                            builder: (_) => AddTransactionSheet(
+                        : () => showFullScreen(
+                            context,
+                            (_) => AddTransactionSheet(
                               accounts: controller.accounts,
                               initialType: 'transfer',
                               currency: controller.currency,

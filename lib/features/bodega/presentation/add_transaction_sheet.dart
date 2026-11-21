@@ -15,6 +15,7 @@ import 'package:knotes/features/bodega/models/transaction_record.dart';
 import 'package:knotes/features/bodega/presentation/categories_sheet.dart';
 import 'package:knotes/core/widgets/menu_label.dart';
 import 'package:knotes/core/theme/account_visuals.dart';
+import 'package:knotes/core/widgets/full_screen_route.dart';
 
 class AddTransactionSheet extends StatefulWidget {
   final List<Account> accounts;
@@ -152,11 +153,6 @@ class _AddTransactionSheetState
                   style: KnotesTheme.fontTitle.copyWith(fontSize: 20),
                 ),
               ),
-              IconButton(
-                tooltip: 'Cerrar',
-                onPressed: () => Navigator.pop(context),
-                icon: Icon(Icons.close),
-              ),
             ],
           ),
           Wrap(
@@ -234,10 +230,9 @@ class _AddTransactionSheetState
                   tooltip: 'Gestionar categorías',
                   icon: Icon(Icons.category_outlined),
                   onPressed: () async {
-                    await showModalBottomSheet(
-                      context: context,
-                      isScrollControlled: true,
-                      builder: (_) => CategoriesSheet(
+                    await showFullScreen(
+                      context,
+                      (_) => CategoriesSheet(
                         type: _type == 'income' ? 'income' : 'expense',
                       ),
                     );

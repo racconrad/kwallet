@@ -4,37 +4,51 @@ import 'package:flutter/services.dart';
 import 'package:knotes/core/theme/knotes_theme.dart';
 
 enum PetVisualToastType {
-  xp(Icons.auto_awesome_rounded, Colors.amber),
-  affection(Icons.favorite_rounded, Color(0xFFDE7586)),
-  habitDone(Icons.check_circle_rounded, Color(0xFF4CAF50)),
-  expense(Icons.payments_rounded, Color(0xFF3F51B5)),
-  saving(Icons.savings_rounded, Color(0xFF009688));
+  xp(Icons.auto_awesome_rounded),
+  habitDone(Icons.check_circle_rounded),
+  goal(Icons.emoji_events_rounded),
+  expense(Icons.payments_rounded),
+  saving(Icons.savings_rounded);
 
   final IconData icon;
-  final Color color;
-  const PetVisualToastType(this.icon, this.color);
+  const PetVisualToastType(this.icon);
+
+  Color get color => switch (this) {
+    xp || goal => KnotesTheme.pop,
+    habitDone || saving => KnotesTheme.incomeGreen,
+    expense => KnotesTheme.accent,
+  };
+
+  /// All three fills are tuned against the accent's own foreground.
+  Color get onColor => KnotesTheme.onAccent;
 }
 
 class PetVisualToast {
+  static OverlayEntry? _current;
+
+  /// Shows one toast at a time: a new one replaces whatever is on screen, so
+  /// quick actions never stack them.
   static void show(
     BuildContext context, {
     required PetVisualToastType type,
     String? badgeValue,
   }) {
     HapticFeedback.lightImpact();
-
-    final overlay = Overlay.of(context);
+    _current?.remove();
     late final OverlayEntry entry;
-
     entry = OverlayEntry(
       builder: (context) => _VisualToastWidget(
         type: type,
         badgeValue: badgeValue,
-        onDismiss: () => entry.remove(),
+        onDismiss: () {
+          if (_current != entry) return;
+          entry.remove();
+          _current = null;
+        },
       ),
     );
-
-    overlay.insert(entry);
+    _current = entry;
+    Overlay.of(context).insert(entry);
   }
 }
 
@@ -55,7 +69,9 @@ class _VisualToastWidget extends StatefulWidget {
 
 class _VisualToastWidgetState extends State<_VisualToastWidget>
     with SingleTickerProviderStateMixin {
+  static const _life = Duration(milliseconds: 1500);
   late final AnimationController _controller;
+  late final AnimationController _countdown;
   late final Animation<double> _slideAnimation;
   late final Animation<double> _fadeAnimation;
 
@@ -67,20 +83,25 @@ class _VisualToastWidgetState extends State<_VisualToastWidget>
       duration: const Duration(milliseconds: 320),
     );
 
-    _slideAnimation = Tween<double>(
-      begin: -30,
-      end: 0,
-    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutBack));
+    _slideAnimation = Tween<double>(begin: -30, end: 0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: Curves.easeOutBack,
+        reverseCurve: Curves.easeInCubic,
+      ),
+    );
 
     _fadeAnimation = Tween<double>(
       begin: 0,
       end: 1,
     ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeIn));
 
-    _controller.forward();
-
-    Future.delayed(const Duration(milliseconds: 1800), () async {
-      if (!mounted) return;
+    _countdown = AnimationController(vsync: this, duration: _life);
+    _controller.forward().then((_) {
+      if (mounted) _countdown.forward();
+    });
+    _countdown.addStatusListener((status) async {
+      if (status != AnimationStatus.completed || !mounted) return;
       await _controller.reverse();
       widget.onDismiss();
     });
@@ -89,6 +110,7 @@ class _VisualToastWidgetState extends State<_VisualToastWidget>
   @override
   void dispose() {
     _controller.dispose();
+    _countdown.dispose();
     super.dispose();
   }
 
@@ -109,45 +131,52 @@ class _VisualToastWidgetState extends State<_VisualToastWidget>
           },
           child: Material(
             color: Colors.transparent,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: KnotesTheme.surface,
-                borderRadius: BorderRadius.circular(KnotesTheme.radiusLg),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.12),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-                border: Border.all(
-                  color: widget.type.color.withValues(alpha: 0.35),
-                  width: 1.5,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.pets_rounded,
-                    size: 16,
-                    color: KnotesTheme.textSecondary,
-                  ),
-                  const SizedBox(width: 8),
-                  Icon(widget.type.icon, size: 20, color: widget.type.color),
-                  if (widget.badgeValue != null) ...[
-                    const SizedBox(width: 6),
-                    Text(
-                      widget.badgeValue!,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: widget.type.color,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(KnotesTheme.radiusLg),
+              child: Container(
+                color: widget.type.color,
+                padding: const EdgeInsets.fromLTRB(12, 7, 12, 0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          widget.type.icon,
+                          size: 16,
+                          color: widget.type.onColor,
+                        ),
+                        if (widget.badgeValue != null) ...[
+                          const SizedBox(width: 6),
+                          Text(
+                            widget.badgeValue!,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: widget.type.onColor,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    // Drains over the toast's lifetime so its exit is no surprise.
+                    AnimatedBuilder(
+                      animation: _countdown,
+                      builder: (context, _) => Align(
+                        alignment: Alignment.centerLeft,
+                        child: FractionallySizedBox(
+                          widthFactor: 1 - _countdown.value,
+                          child: Container(
+                            height: 3,
+                            color: widget.type.onColor.withValues(alpha: .55),
+                          ),
+                        ),
                       ),
                     ),
                   ],
-                ],
+                ),
               ),
             ),
           ),

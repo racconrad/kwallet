@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:knotes/core/theme/knotes_theme.dart';
 import 'package:knotes/features/bodega/presentation/categories_sheet.dart';
+import 'package:knotes/core/widgets/full_screen_route.dart';
 
 class CategoriesSettingsCard extends StatelessWidget {
   const CategoriesSettingsCard({super.key});
@@ -51,10 +52,9 @@ class CategoriesSettingsCard extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         FilledButton.tonal(
-          onPressed: () => showModalBottomSheet(
-            context: context,
-            isScrollControlled: true,
-            builder: (_) => const CategoriesSheet(type: 'expense'),
+          onPressed: () => showFullScreen(
+            context,
+            (_) => const CategoriesSheet(type: 'expense'),
           ),
           child: const Text('Ver todas'),
         ),

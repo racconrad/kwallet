@@ -51,11 +51,11 @@ class KnotesTheme {
     lightness,
   ).toColor();
 
-  static Color get background => isDark ? _tone(.22, .08) : _tone(.4, .95);
-  static Color get surface => isDark ? _tone(.2, .12) : _tone(.5, .99);
-  static Color get surfaceContainer => isDark ? _tone(.2, .18) : _tone(.36, .9);
+  static Color get background => isDark ? _tone(.36, .07) : _tone(.4, .95);
+  static Color get surface => isDark ? _tone(.32, .12) : _tone(.5, .99);
+  static Color get surfaceContainer => isDark ? _tone(.3, .19) : _tone(.36, .9);
   static Color get surfaceElevated => surfaceContainer;
-  static Color get border => isDark ? _tone(.16, .62) : _tone(.22, .28);
+  static Color get border => isDark ? _tone(.32, .52) : _tone(.22, .28);
   static Color paletteColor(String name, {bool dark = false}) {
     final p =
         KnotesPalette.all[name] ?? KnotesPalette.all[KnotesPalette.fallback]!;
@@ -68,6 +68,8 @@ class KnotesTheme {
   static Color get onAccent => isDark ? _tone(.35, .1) : Colors.white;
   static Color get pop => isDark ? _palette.popDark : _palette.pop;
   static Color get onPop => onAccent;
+  static Color get popLight =>
+      Color.alphaBlend(pop.withValues(alpha: isDark ? .26 : .16), surface);
   static Color get expenseRed => Color(isDark ? 0xFFFFB4AC : 0xFFA42C39);
   static Color get incomeGreen => Color(isDark ? 0xFFB5D49F : 0xFF2F6B3A);
   static Color get info => accent;
@@ -79,7 +81,7 @@ class KnotesTheme {
   /// Hard offset shadow that gives panels their printed, sticker-like edge.
   static List<BoxShadow> get hardShadow => [
     BoxShadow(
-      color: isDark ? Colors.black.withValues(alpha: .55) : border,
+      color: isDark ? _tone(.6, .3) : border,
       offset: const Offset(0, 4),
     ),
   ];
@@ -103,6 +105,19 @@ class KnotesTheme {
     if (hsl.hue >= 170 && hsl.hue <= 270) return accent;
     return hsl
         .withLightness(isDark ? .75 : hsl.lightness.clamp(0, .36))
+        .toColor();
+  }
+
+  /// Custom card colours keep their hue but shift lightness so icons stay
+  /// visible on the card's own tint in both brightness modes.
+  static Color readable(Color color) {
+    final hsl = HSLColor.fromColor(color);
+    return hsl
+        .withLightness(
+          isDark
+              ? hsl.lightness.clamp(.72, 1).toDouble()
+              : hsl.lightness.clamp(0, .32).toDouble(),
+        )
         .toColor();
   }
 

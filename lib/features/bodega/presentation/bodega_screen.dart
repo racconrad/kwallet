@@ -20,6 +20,7 @@ import 'package:knotes/features/bodega/presentation/finances_screen.dart';
 import 'package:knotes/features/bodega/presentation/planned_expenses_screen.dart';
 import 'package:knotes/features/bodega/presentation/quick_expenses_sheet.dart';
 import 'package:knotes/features/bodega/presentation/widgets/home_dashboard.dart';
+import 'package:knotes/core/widgets/full_screen_route.dart';
 
 class BodegaScreen extends StatefulWidget {
   final int initialPage;
@@ -118,14 +119,9 @@ class _BodegaScreenState extends ViewModelState<BodegaScreen, HomeViewModel>
       _account();
       return;
     }
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      sheetAnimationStyle: const AnimationStyle(
-        duration: Duration(milliseconds: 180),
-        reverseDuration: Duration(milliseconds: 120),
-      ),
-      builder: (_) => AddTransactionSheet(
+    showFullScreen(
+      context,
+      (_) => AddTransactionSheet(
         accounts: _home.accounts,
         preselectedAccountId: _home.filter,
         initialType: type,
@@ -134,18 +130,17 @@ class _BodegaScreenState extends ViewModelState<BodegaScreen, HomeViewModel>
     );
   }
 
-  void _account({String type = 'cash', Account? account}) => showDialog(
-    context: context,
-    builder: (_) => AddAccountDialog(
+  void _account({String type = 'cash', Account? account}) => showFullScreen(
+    context,
+    (_) => AddAccountDialog(
       currency: _home.currency,
       initialType: type,
       account: account,
     ),
   );
-  void _budgetEditor() => showModalBottomSheet(
-    context: context,
-    isScrollControlled: true,
-    builder: (_) => BudgetSheet(
+  void _budgetEditor() => showFullScreen(
+    context,
+    (_) => BudgetSheet(
       period: _home.period,
       current: _home.limit,
       available: _home.available,
@@ -162,10 +157,9 @@ class _BodegaScreenState extends ViewModelState<BodegaScreen, HomeViewModel>
       (
         Icons.flash_on_rounded,
         'Gasto rápido',
-        () => showModalBottomSheet(
-          context: context,
-          isScrollControlled: true,
-          builder: (_) => QuickExpensesSheet(controller: _home),
+        () => showFullScreen(
+          context,
+          (_) => QuickExpensesSheet(controller: _home),
         ),
       ),
       (Icons.edit_note_rounded, 'Nota', () => openNote(context)),

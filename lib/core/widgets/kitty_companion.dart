@@ -36,6 +36,10 @@ class KittyCompanionWidget extends StatefulWidget {
     this.reward = 0,
   });
 
+  /// The user's saved pet, used wherever a screen passes no settings so
+  /// cameos, empty states and loaders show the chosen companion.
+  static Map<String, String> appSettings = const {};
+
   static final Map<String, Future<ui.Image>> _atlasCache = {};
 
   static Future<ui.Image> loadAtlas(String path) {
@@ -66,10 +70,13 @@ class _KittyCompanionWidgetState extends State<KittyCompanionWidget>
   int _pets = 0;
   bool _foreground = true;
   bool _enabled = false;
-  String get _name => widget.settings['pet_name'] ?? widget.name;
-  String? get _legacyPath => widget.settings.containsKey('pet_style')
+  Map<String, String> get _settings => widget.settings.isEmpty
+      ? KittyCompanionWidget.appSettings
+      : widget.settings;
+  String get _name => _settings['pet_name'] ?? widget.name;
+  String? get _legacyPath => _settings.containsKey('pet_style')
       ? null
-      : widget.imagePath ?? widget.settings['pet_image'];
+      : widget.imagePath ?? _settings['pet_image'];
   PetActivity get _activity => _reaction ?? widget.activity;
   (int, int, int) get _sequence => switch (_activity) {
     PetActivity.idle => (0, 8, 240),
@@ -82,10 +89,8 @@ class _KittyCompanionWidgetState extends State<KittyCompanionWidget>
     PetActivity.grabbed => (8, 8, 180),
   };
 
-  String get _currentAsset => PetSpeciesCatalog.resolveAsset(
-    widget.settings['pet_style'],
-    xp: widget.reward,
-  );
+  String get _currentAsset =>
+      PetSpeciesCatalog.resolveAsset(_settings['pet_style'], xp: widget.reward);
 
   @override
   void initState() {
@@ -112,9 +117,9 @@ class _KittyCompanionWidgetState extends State<KittyCompanionWidget>
 
   void _readImage() {
     _customImage = null;
-    if (widget.settings['pet_style'] != 'custom') return;
+    if (_settings['pet_style'] != 'custom') return;
     try {
-      final data = widget.settings['pet_image_data'];
+      final data = _settings['pet_image_data'];
       if (data != null && data.length <= 5600000) {
         if (_imageData != data) {
           _imageBytes = base64Decode(data);
@@ -137,9 +142,8 @@ class _KittyCompanionWidgetState extends State<KittyCompanionWidget>
   void didUpdateWidget(KittyCompanionWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     final changedPet =
-        widget.settings['pet_image_data'] !=
-            oldWidget.settings['pet_image_data'] ||
-        widget.settings['pet_style'] != oldWidget.settings['pet_style'];
+        _settings['pet_image_data'] != oldWidget.settings['pet_image_data'] ||
+        _settings['pet_style'] != oldWidget.settings['pet_style'];
     final changedStage =
         PetGrowthStage.fromXp(widget.reward) !=
         PetGrowthStage.fromXp(oldWidget.reward);
@@ -286,14 +290,14 @@ class _KittyCompanionWidgetState extends State<KittyCompanionWidget>
       painter: PetAtlasPainter(
         _atlas,
         _layout?.frameRect(
-          species: PetSpeciesCatalog.get(widget.settings['pet_style']).species,
+          species: PetSpeciesCatalog.get(_settings['pet_style']).species,
           stage: PetGrowthStage.fromXp(widget.reward),
           row: _sequence.$1,
           frame: _enabled ? _frame % _sequence.$2 : 0,
         ),
       ),
     );
-    final style = widget.settings['pet_style'];
+    final style = _settings['pet_style'];
     final filter = PetSpeciesCatalog.get(style).colorFilter;
     if (filter != null) {
       return ColorFiltered(colorFilter: filter, child: sprite);

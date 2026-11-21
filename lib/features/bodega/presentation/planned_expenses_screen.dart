@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import 'package:knotes/core/widgets/pet_loader.dart';
 import 'package:knotes/app/app_dependencies.dart';
 import 'package:knotes/core/mvvm/view_model_state.dart';
 import 'package:knotes/features/bodega/view_models/planning_view_model.dart';
@@ -16,6 +17,7 @@ import 'package:knotes/features/bodega/presentation/widgets/agenda_due_notes_pan
 import 'package:knotes/features/bodega/presentation/widgets/plan_calendar.dart';
 import 'package:knotes/features/bodega/presentation/widgets/plan_history_section.dart';
 import 'package:knotes/core/widgets/menu_label.dart';
+import 'package:knotes/core/widgets/full_screen_route.dart';
 
 class PlannedExpensesScreen extends StatefulWidget {
   final String currency;
@@ -45,10 +47,9 @@ class _PlannedExpensesScreenState
   Future<void> _selectRange(DateTimeRange range) =>
       model.selectRange(range.start, range.end);
 
-  void _edit([PlannedExpense? plan]) => showModalBottomSheet(
-    context: context,
-    isScrollControlled: true,
-    builder: (_) => PlanSheet(
+  void _edit([PlannedExpense? plan]) => showFullScreen(
+    context,
+    (_) => PlanSheet(
       plan: plan,
       accounts: _accounts,
       categories: _categories,
@@ -102,7 +103,7 @@ class _PlannedExpensesScreenState
   @override
   Widget build(BuildContext context) {
     Theme.of(context);
-    if (_loading) return Center(child: CircularProgressIndicator());
+    if (_loading) return const PetLoader();
     final now = dateOnly(DateTime.now());
     final entries = model.entries;
     final overdue = model.overdue;

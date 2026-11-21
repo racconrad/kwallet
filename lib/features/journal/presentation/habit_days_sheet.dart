@@ -146,8 +146,22 @@ class _HabitDaysSheetState
                 child: Material(
                   color: selected
                       ? KnotesTheme.accent
-                      : KnotesTheme.surfaceContainer,
-                  borderRadius: BorderRadius.circular(KnotesTheme.radiusSm),
+                      : log == null
+                      ? KnotesTheme.surfaceContainer
+                      : log.completed
+                      ? KnotesTheme.accentLight
+                      : KnotesTheme.popLight,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(KnotesTheme.radiusSm),
+                    side: log == null || selected
+                        ? BorderSide.none
+                        : BorderSide(
+                            color: log.completed
+                                ? KnotesTheme.accent
+                                : KnotesTheme.pop,
+                            width: 1.5,
+                          ),
+                  ),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(KnotesTheme.radiusSm),
                     onTap: future || _saving
@@ -178,11 +192,13 @@ class _HabitDaysSheetState
                           Icon(
                             log.completed
                                 ? Icons.check_rounded
-                                : Icons.remove_rounded,
+                                : Icons.close_rounded,
                             size: 12,
                             color: selected
                                 ? KnotesTheme.onAccent
-                                : KnotesTheme.accent,
+                                : log.completed
+                                ? KnotesTheme.accent
+                                : KnotesTheme.pop,
                           ),
                       ],
                     ),
@@ -191,7 +207,28 @@ class _HabitDaysSheetState
               );
             },
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (final (color, icon, label) in [
+                (KnotesTheme.accent, Icons.check_rounded, 'Lo hice'),
+                (KnotesTheme.pop, Icons.close_rounded, 'No pude'),
+              ]) ...[
+                Icon(icon, size: 14, color: color),
+                const SizedBox(width: 4),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: KnotesTheme.textSecondary,
+                  ),
+                ),
+                const SizedBox(width: 16),
+              ],
+            ],
+          ),
+          const SizedBox(height: 10),
           SegmentedButton<bool>(
             showSelectedIcon: false,
             segments: const [
