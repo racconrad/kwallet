@@ -261,6 +261,7 @@ class _HomeHubState extends State<HomeHub> {
         goals: _c.goals,
         habits: _c.habits,
         onMark: _c.markGoal,
+        onToggleItem: _c.toggleGoalItem,
         onArchive: _c.archiveGoal,
         limit: 2,
       ),

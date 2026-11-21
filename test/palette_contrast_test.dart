@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knotes/core/theme/knotes_palette.dart';
 import 'package:knotes/core/theme/knotes_theme.dart';
+import 'package:knotes/features/journal/models/habit.dart';
 import 'package:knotes/features/journal/models/personal_note.dart';
 
 double _contrast(Color a, Color b) {
@@ -33,6 +34,17 @@ void main() {
           greaterThan(7),
         );
         expect(_contrast(KnotesTheme.border, bg), greaterThan(3));
+        for (final palette in habitPalettes) {
+          final shown = [
+            for (final (value, _) in palette.colors)
+              KnotesTheme.readable(Color(value)),
+          ];
+          for (final color in shown) {
+            expect(_contrast(color, bg), greaterThan(3));
+          }
+          // Swatches of one theme must stay tellable apart once adjusted.
+          expect(shown.toSet().length, palette.colors.length);
+        }
         for (final (value, _) in noteColors) {
           expect(
             _contrast(KnotesTheme.readable(Color(value)), bg),

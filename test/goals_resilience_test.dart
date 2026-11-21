@@ -156,6 +156,93 @@ void main() {
     expect(habit.bestStreak, 3);
   });
 
+  test('Rest days neither extend nor break a planned streak', () {
+    // 2026-10-12 is a Monday; the plan is Mon, Wed, Fri.
+    final habit = Habit(
+      id: 'h',
+      title: 'h',
+      reminderDays: '135',
+      logs: const [
+        HabitLog(day: '2026-10-12', completed: true),
+        HabitLog(day: '2026-10-14', completed: true),
+        HabitLog(day: '2026-10-16', completed: true),
+        HabitLog(day: '2026-10-17', completed: true),
+      ],
+    );
+    expect(habit.isRestDay(DateTime(2026, 10, 18)), isTrue);
+    expect(habit.streak(DateTime(2026, 10, 18)), 4);
+    expect(habit.streak(DateTime(2026, 10, 19)), 4);
+    expect(habit.streak(DateTime(2026, 10, 20)), 0);
+    expect(habit.bestStreak, 4);
+  });
+
+  test('Measured habits store amounts and finish once the target is met', () async {
+    await service.saveHabit(
+      'reps',
+      'Flexiones',
+      dailyTarget: 10,
+      unit: 'reps',
+    );
+    await service.saveHabit('run', 'Correr', dailyTarget: 5.5, unit: 'km');
+    final yesterday = today.subtract(const Duration(days: 1));
+    await service.logHabitDays(['reps'], [yesterday], completed: true, amount: 12);
+    await service.logHabitDays(['reps'], [today], completed: false, amount: 4);
+    await service.logHabitDays(['run'], [today], completed: true, amount: 5.5);
+    final habits = {for (final h in await service.getHabits()) h.id: h};
+    final reps = habits['reps']!;
+    expect((reps.dailyTarget, reps.unit, reps.logFor(today)!.amount), (10.0, 'reps', 4.0));
+    // A partial amount today keeps yesterday's run alive.
+    expect(reps.streak(today), 1);
+    expect(habits['run']!.logFor(today)!.amount, 5.5);
+    await expectLater(
+      service.saveHabit('bad', 'Malo', dailyTarget: 0),
+      throwsArgumentError,
+    );
+  });
+
+  test('Manual marks log what each one was', () async {
+    await service.saveGoal(goal('books', 'manual', target: 5));
+    await service.markGoal('books', note: 'Dune');
+    await service.markGoal('books', note: '  ');
+    await service.markGoal('books', note: 'Rayuela');
+    final books = (await service.getGoals()).single;
+    expect(books.progress, 3);
+    expect(books.entries, ['Dune', 'Rayuela']);
+  });
+
+  test('Checklist goals count their items and refuse manual marks', () async {
+    await service.saveGoal(
+      Goal(
+        id: 'books',
+        title: 'Leer 3 libros',
+        kind: 'manual',
+        target: 3,
+        unit: 'libros',
+        startDay: start,
+        endDay: end,
+        createdAt: today,
+        items: const [
+          (title: 'A', done: false),
+          (title: 'B', done: false),
+          (title: 'C', done: false),
+        ],
+      ),
+    );
+    var books = (await service.getGoals()).single;
+    expect((books.isChecklist, books.unit, books.target), (true, 'libros', 3));
+    for (final i in [0, 1, 2]) {
+      await service.saveGoal(books.toggleItem(i));
+      books = (await service.getGoals()).single;
+    }
+    expect((books.progress, books.reached), (3, true));
+    expect(await service.getExperience(), greaterThanOrEqualTo(30));
+    await expectLater(service.markGoal('books'), throwsStateError);
+    await expectLater(
+      service.saveGoal(books.copyWith(items: const [(title: 'A', done: true)])),
+      throwsArgumentError,
+    );
+  });
+
   test(
     'Daily snapshot writes once per day, keeps a week and restores newest',
     () async {

@@ -5,8 +5,10 @@ import 'package:knotes/app/app_dependencies.dart';
 import 'package:knotes/core/mvvm/view_model_state.dart';
 import 'package:knotes/features/journal/view_models/journal_actions_view_model.dart';
 import 'package:knotes/core/theme/knotes_theme.dart';
+import 'package:knotes/core/widgets/amount_dialog.dart';
 import 'package:knotes/core/widgets/finance_widgets.dart';
 import 'package:knotes/features/journal/models/journal_models.dart';
+import 'package:knotes/features/journal/presentation/widgets/habit_color_swatch.dart';
 import 'package:knotes/features/journal/presentation/widgets/habit_time_block_selector.dart';
 
 class HabitSheet extends StatefulWidget {
@@ -27,6 +29,13 @@ class _HabitSheetState
   late int _colorValue = widget.habit?.colorValue ?? 0xFF4CAF50;
   late String _timeBlock = widget.habit?.timeBlock ?? 'anytime';
   late String? _reminder = widget.habit?.reminderTime;
+  late bool _measured = widget.habit?.measured ?? false;
+  late final _target = TextEditingController(
+    text: widget.habit?.dailyTarget == null
+        ? ''
+        : formatAmount(widget.habit!.dailyTarget!),
+  );
+  late final _unit = TextEditingController(text: widget.habit?.unit ?? '');
   late final Set<int> _days = {
     for (final d in (widget.habit?.reminderDays ?? '1234567').split(''))
       int.parse(d),
@@ -66,12 +75,16 @@ class _HabitSheetState
   @override
   void dispose() {
     _title.dispose();
+    _target.dispose();
+    _unit.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final currentPalette = habitPalettes[_selectedCategoryIndex];
+    // Same lightness shift the habit card uses, so the preview matches it.
+    final color = KnotesTheme.readable(Color(_colorValue));
     return SheetBody(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -83,15 +96,11 @@ class _HabitSheetState
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: Color(_colorValue).withValues(alpha: 0.2),
+                  color: color.withValues(alpha: 0.18),
                   shape: BoxShape.circle,
-                  border: Border.all(color: Color(_colorValue), width: 2),
+                  border: Border.all(color: color, width: 2),
                 ),
-                child: Icon(
-                  getHabitIcon(_iconKey),
-                  color: Color(_colorValue),
-                  size: 20,
-                ),
+                child: Icon(getHabitIcon(_iconKey), color: color, size: 20),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -106,7 +115,7 @@ class _HabitSheetState
           TextField(
             controller: _title,
             decoration: const InputDecoration(
-              labelText: '¿Qué quieres hacer cada día?',
+              labelText: '¿Qué hábito quieres construir?',
               hintText: 'Caminar 15 minutos',
             ),
           ),
@@ -158,13 +167,11 @@ class _HabitSheetState
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
                       color: _iconKey == iconKey
-                          ? Color(_colorValue).withValues(alpha: 0.2)
+                          ? color.withValues(alpha: 0.18)
                           : KnotesTheme.surfaceContainer.withValues(alpha: 0.5),
                       borderRadius: BorderRadius.circular(KnotesTheme.radiusSm),
                       border: Border.all(
-                        color: _iconKey == iconKey
-                            ? Color(_colorValue)
-                            : Colors.transparent,
+                        color: _iconKey == iconKey ? color : Colors.transparent,
                         width: 2,
                       ),
                     ),
@@ -173,7 +180,7 @@ class _HabitSheetState
                       child: Icon(
                         getHabitIcon(iconKey),
                         color: _iconKey == iconKey
-                            ? Color(_colorValue)
+                            ? color
                             : KnotesTheme.textSecondary,
                         size: 22,
                       ),
@@ -183,49 +190,15 @@ class _HabitSheetState
             ],
           ),
           const SizedBox(height: 12),
-          Row(
+          Wrap(
+            spacing: 6,
             children: [
               for (final (colorVal, name) in currentPalette.colors)
-                Padding(
-                  padding: const EdgeInsets.only(right: 10),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(KnotesTheme.radiusMd),
-                    onTap: () => setState(() => _colorValue = colorVal),
-                    child: Tooltip(
-                      message: name,
-                      child: Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: Color(colorVal),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: _colorValue == colorVal
-                                ? Colors.white
-                                : Colors.transparent,
-                            width: 2.5,
-                          ),
-                          boxShadow: _colorValue == colorVal
-                              ? [
-                                  BoxShadow(
-                                    color: Color(colorVal)
-                                        .withValues(alpha: 0.5),
-                                    blurRadius: 6,
-                                    spreadRadius: 1,
-                                  ),
-                                ]
-                              : null,
-                        ),
-                        child: _colorValue == colorVal
-                            ? const Icon(
-                                Icons.check,
-                                size: 18,
-                                color: Colors.white,
-                              )
-                            : null,
-                      ),
-                    ),
-                  ),
+                HabitColorSwatch(
+                  color: KnotesTheme.readable(Color(colorVal)),
+                  name: name,
+                  selected: _colorValue == colorVal,
+                  onTap: () => setState(() => _colorValue = colorVal),
                 ),
             ],
           ),
@@ -234,11 +207,83 @@ class _HabitSheetState
             selected: _timeBlock,
             onChanged: (val) => setState(() => _timeBlock = val),
           ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: const Icon(Icons.straighten_rounded),
+            title: const Text('Medir una cantidad diaria'),
+            subtitle: const Text('Ej. 10 reps, 30 minutos, 5,5 km.'),
+            value: _measured,
+            onChanged: (on) => setState(() => _measured = on),
+          ),
+          if (_measured)
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _target,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Cada día',
+                      hintText: '10',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: _unit,
+                    maxLength: 20,
+                    decoration: const InputDecoration(
+                      labelText: 'Unidad',
+                      hintText: 'reps',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          const SizedBox(height: 14),
+          Text(
+            _days.length == 7 ? 'Todos los días' : 'Solo estos días · los demás son descanso y no rompen la racha',
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+              color: KnotesTheme.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final (day, label) in const [
+                (1, 'L'),
+                (2, 'M'),
+                (3, 'X'),
+                (4, 'J'),
+                (5, 'V'),
+                (6, 'S'),
+                (7, 'D'),
+              ])
+                FilterChip(
+                  label: Text(label),
+                  tooltip: DateFormat.EEEE('es').dateSymbols.WEEKDAYS[day % 7],
+                  showCheckmark: false,
+                  selected: _days.contains(day),
+                  onSelected: (on) {
+                    // A plan needs one day, or the streak has nothing to count.
+                    if (!on && _days.length == 1) return;
+                    setState(() => on ? _days.add(day) : _days.remove(day));
+                  },
+                ),
+            ],
+          ),
           const SizedBox(height: 8),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             secondary: const Icon(Icons.alarm_rounded),
-            title: const Text('Recordármelo cada día'),
+            title: const Text('Recordármelo esos días'),
             subtitle: Text(
               _reminder == null
                   ? 'No te avisa si ya lo marcaste ese día.'
@@ -257,31 +302,6 @@ class _HabitSheetState
                 label: Text('Cambiar hora ($_reminder)'),
               ),
             ),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final (day, label) in const [
-                  (1, 'L'),
-                  (2, 'M'),
-                  (3, 'X'),
-                  (4, 'J'),
-                  (5, 'V'),
-                  (6, 'S'),
-                  (7, 'D'),
-                ])
-                  FilterChip(
-                    label: Text(label),
-                    tooltip: DateFormat.EEEE('es')
-                        .dateSymbols
-                        .WEEKDAYS[day % 7],
-                    showCheckmark: false,
-                    selected: _days.contains(day),
-                    onSelected: (on) =>
-                        setState(() => on ? _days.add(day) : _days.remove(day)),
-                  ),
-              ],
-            ),
           ],
           if (model.error != null) ...[
             const SizedBox(height: 8),
@@ -299,7 +319,11 @@ class _HabitSheetState
                       colorValue: _colorValue,
                       timeBlock: _timeBlock,
                       reminderTime: _reminder,
-                      reminderDays: _reminder == null || _days.length == 7
+                      dailyTarget: _measured
+                          ? parseAmount(_target.text) ?? 0
+                          : null,
+                      unit: _measured ? _unit.text : null,
+                      reminderDays: _days.length == 7
                           ? null
                           : (_days.toList()..sort()).join(),
                     );

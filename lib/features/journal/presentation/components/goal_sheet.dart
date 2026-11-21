@@ -10,6 +10,7 @@ import 'package:knotes/features/journal/models/journal_models.dart';
 import 'package:knotes/features/journal/view_models/journal_actions_view_model.dart';
 
 import 'package:knotes/features/journal/presentation/components/goal_kinds.dart';
+import 'package:knotes/features/journal/presentation/widgets/goal_items_editor.dart';
 import 'package:knotes/core/widgets/menu_label.dart';
 
 class GoalSheet extends StatefulWidget {
@@ -31,7 +32,9 @@ class _GoalSheetState
   late final _target = TextEditingController(
     text: '${widget.goal?.target ?? 10}',
   );
-  late String _kind = widget.goal?.kind ?? 'tasks';
+  late final _unit = TextEditingController(text: widget.goal?.unit ?? '');
+  late String _kind = widget.goal == null ? 'tasks' : goalKindOf(widget.goal!);
+  late List<GoalItem> _items = widget.goal?.items ?? const [];
   late String? _habitId = widget.goal?.habitId;
   late DateTime _start = widget.goal?.startDay ?? _today;
   late DateTime _end =
@@ -42,6 +45,7 @@ class _GoalSheetState
   void dispose() {
     _title.dispose();
     _target.dispose();
+    _unit.dispose();
     super.dispose();
   }
 
@@ -73,6 +77,11 @@ class _GoalSheetState
     }
   }
 
+  String _unitLabel() {
+    final unit = _unit.text.trim();
+    return unit.isEmpty ? 'veces' : unit;
+  }
+
   @override
   Widget build(BuildContext context) {
     final days = _end.difference(_start).inDays + 1;
@@ -92,7 +101,7 @@ class _GoalSheetState
             textCapitalization: TextCapitalization.sentences,
             decoration: const InputDecoration(
               labelText: 'Nombre',
-              hintText: 'Ej. Terminar 10 tareas',
+              hintText: 'Ej. Leer 300 páginas',
             ),
           ),
           const Text('¿Qué cuenta?'),
@@ -136,21 +145,45 @@ class _GoalSheetState
               onChanged: (value) => setState(() => _habitId = value),
             ),
           ],
-          if (_kind == 'manual')
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                'Sumas uno con el botón + cada vez que lo cumplas.',
+          const SizedBox(height: 12),
+          if (_kind == 'list')
+            GoalItemsEditor(
+              items: _items,
+              onChanged: (items) => setState(() => _items = items),
+            )
+          else ...[
+            if (_kind == 'manual') ...[
+              TextField(
+                controller: _unit,
+                maxLength: 20,
+                decoration: const InputDecoration(
+                  labelText: 'Unidad (opcional)',
+                  hintText: 'páginas, km, minutos…',
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              Text(
+                '¿Algo de cada día, como 10 reps? Mejor créalo como hábito '
+                'con cantidad diaria.',
                 style: TextStyle(color: KnotesTheme.textSecondary),
               ),
+              const SizedBox(height: 8),
+            ],
+            TextField(
+              controller: _target,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: switch (_kind) {
+                  'habits' => 'Días con el hábito cumplido',
+                  'tasks' => 'Tareas de listas a terminar',
+                  _ => 'Total de ${_unitLabel()} a alcanzar',
+                },
+                suffixText: _kind == 'manual' ? _unit.text.trim() : null,
+              ),
             ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _target,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(labelText: 'Cantidad'),
-          ),
+          ],
           const SizedBox(height: 12),
           Text('Plazo: $days ${days == 1 ? 'día' : 'días'}'),
           const SizedBox(height: 8),
@@ -220,6 +253,8 @@ class _GoalSheetState
                           startDay: _start,
                           endDay: _end,
                           reminderTime: _reminder,
+                          unit: _unit.text,
+                          items: _items,
                         );
                         if (saved && context.mounted) Navigator.pop(context);
                       },

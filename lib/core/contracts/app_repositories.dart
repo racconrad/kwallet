@@ -128,11 +128,13 @@ abstract interface class JournalRepository implements Repository {
     String timeBlock,
     String? reminderTime,
     String? reminderDays,
+    double? dailyTarget,
+    String? unit,
   });
   Future<void> deleteHabit(String id);
   Future<List<Goal>> getGoals();
   Future<void> saveGoal(Goal goal);
-  Future<void> markGoal(String id, {int delta = 1});
+  Future<void> markGoal(String id, {int delta = 1, String? note});
   Future<void> deleteGoal(String id);
   Future<void> logHabitDays(
     Iterable<String> habitIds,
@@ -140,6 +142,7 @@ abstract interface class JournalRepository implements Repository {
     required bool completed,
     String mood = 'neutral',
     String reason = '',
+    double? amount,
   });
   Future<int> getExperience();
   Future<bool> awardAffection(int points);

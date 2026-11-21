@@ -268,6 +268,7 @@ class _JournalScreenState
                       goals: model.goals,
                       habits: _habits,
                       onMark: model.markGoal,
+                      onToggleItem: model.toggleGoalItem,
                       onArchive: model.archiveGoal,
                     ),
                   ],

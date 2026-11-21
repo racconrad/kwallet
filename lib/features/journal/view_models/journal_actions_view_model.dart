@@ -16,8 +16,13 @@ class JournalActionsViewModel extends ViewModel {
     String timeBlock = 'anytime',
     String? reminderTime,
     String? reminderDays,
+    double? dailyTarget,
+    String? unit,
   }) {
     if (title.trim().isEmpty) return Future.value(fail('Escribe un hábito.'));
+    if (dailyTarget != null && dailyTarget <= 0) {
+      return Future.value(fail('La cantidad diaria debe ser mayor que cero.'));
+    }
     return perform(
       () => repository.saveHabit(
         habit?.id ?? const Uuid().v4(),
@@ -27,6 +32,8 @@ class JournalActionsViewModel extends ViewModel {
         timeBlock: timeBlock,
         reminderTime: reminderTime,
         reminderDays: reminderDays,
+        dailyTarget: dailyTarget,
+        unit: unit,
       ),
     );
   }
@@ -40,10 +47,17 @@ class JournalActionsViewModel extends ViewModel {
     required DateTime startDay,
     required DateTime endDay,
     String? reminderTime,
+    String? unit,
+    List<GoalItem> items = const [],
   }) {
     if (title.trim().isEmpty) {
       return Future.value(fail('Ponle un nombre a tu meta.'));
     }
+    final checklist = kind == 'list';
+    if (checklist && items.isEmpty) {
+      return Future.value(fail('Agrega al menos un elemento a la lista.'));
+    }
+    if (checklist) target = items.length;
     if (target <= 0) {
       return Future.value(fail('Elige una cantidad mayor que cero.'));
     }
@@ -52,15 +66,21 @@ class JournalActionsViewModel extends ViewModel {
         Goal(
           id: original?.id ?? const Uuid().v4(),
           title: title.trim(),
-          kind: kind,
+          kind: checklist ? 'manual' : kind,
           habitId: kind == 'habits' ? habitId : null,
           target: target,
-          progress: original?.progress ?? 0,
+          progress: checklist
+              ? items.where((item) => item.done).length
+              : original?.progress ?? 0,
           startDay: startDay,
           endDay: endDay,
           reminderTime: reminderTime,
           createdAt: original?.createdAt ?? DateTime.now(),
           archived: original?.archived ?? false,
+          unit: kind == 'manual' && unit?.trim().isNotEmpty == true
+              ? unit!.trim()
+              : null,
+          items: checklist ? items : const [],
         ),
       ),
     );
@@ -68,8 +88,10 @@ class JournalActionsViewModel extends ViewModel {
 
   Future<bool> deleteGoal(Goal goal) =>
       perform(() => repository.deleteGoal(goal.id));
-  Future<bool> markGoal(Goal goal, [int delta = 1]) =>
-      perform(() => repository.markGoal(goal.id, delta: delta));
+  Future<bool> markGoal(Goal goal, [int delta = 1, String? note]) =>
+      perform(() => repository.markGoal(goal.id, delta: delta, note: note));
+  Future<bool> toggleGoalItem(Goal goal, int index) =>
+      perform(() => repository.saveGoal(goal.toggleItem(index)));
 
   Future<bool> quickNote(String text) {
     final note = parseQuickNote(
@@ -137,6 +159,7 @@ class JournalActionsViewModel extends ViewModel {
     required bool completed,
     String mood = 'neutral',
     String reason = '',
+    double? amount,
   }) => perform(
     () => repository.logHabitDays(
       ids,
@@ -144,11 +167,20 @@ class JournalActionsViewModel extends ViewModel {
       completed: completed,
       mood: mood,
       reason: reason,
+      amount: amount,
     ),
   );
   Future<bool> completeHabit(Habit habit, DateTime date) =>
       markDays([habit.id], [date], completed: true, mood: 'happy');
 
+  /// Measured habits count as done only once the day's amount is reached.
+  Future<bool> logAmount(Habit habit, DateTime date, double amount) => markDays(
+    [habit.id],
+    [date],
+    completed: amount >= habit.dailyTarget!,
+    mood: amount >= habit.dailyTarget! ? 'happy' : 'neutral',
+    amount: amount,
+  );
   Future<bool> completePending(List<Habit> habits, DateTime day) => markDays(
     habits.where((h) => h.logFor(day) == null).map((h) => h.id),
     [day],

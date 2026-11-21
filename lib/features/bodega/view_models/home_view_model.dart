@@ -279,8 +279,10 @@ class HomeViewModel extends ViewModel {
     return ok;
   }
 
-  Future<bool> markGoal(Goal goal, [int delta = 1]) =>
-      perform(() => journal.markGoal(goal.id, delta: delta));
+  Future<bool> markGoal(Goal goal, [int delta = 1, String? note]) =>
+      perform(() => journal.markGoal(goal.id, delta: delta, note: note));
+  Future<bool> toggleGoalItem(Goal goal, int index) =>
+      perform(() => journal.saveGoal(goal.toggleItem(index)));
 
   Future<bool> archiveNote(PersonalNote note, bool archived) =>
       perform(() => journal.setNoteArchived(note.id, archived));

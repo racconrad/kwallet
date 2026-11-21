@@ -79,6 +79,8 @@ class DatabaseSchema {
     await migrateV9(db);
     await migrateV10(db);
     await migrateV11(db);
+    await migrateV12(db);
+    await migrateV13(db);
 
     await db.insert('app_settings', {
       'key': 'db_version',
@@ -285,6 +287,8 @@ class DatabaseSchema {
     if (oldVersion < 9) await migrateV9(db);
     if (oldVersion < 10) await migrateV10(db);
     if (oldVersion < 11) await migrateV11(db);
+    if (oldVersion < 12) await migrateV12(db);
+    if (oldVersion < 13) await migrateV13(db);
     await db.insert('app_settings', {
       'key': 'db_version',
       'value': '$newVersion',
@@ -577,6 +581,37 @@ class DatabaseSchema {
         await db.execute(
           'ALTER TABLE $table ADD COLUMN archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN (0,1))',
         );
+      }
+    }
+  }
+
+  /// Manual goals gain a unit ("páginas") and an optional checklist (JSON).
+  static Future<void> migrateV12(DatabaseExecutor db) async {
+    final columns = (await db.rawQuery('PRAGMA table_info(goals)'))
+        .map((r) => r['name'])
+        .toSet();
+    if (!columns.contains('unit')) {
+      await db.execute('ALTER TABLE goals ADD COLUMN unit TEXT');
+    }
+    if (!columns.contains('items')) {
+      await db.execute('ALTER TABLE goals ADD COLUMN items TEXT');
+    }
+  }
+
+  /// Habits can measure a daily amount ("10 reps"); goals log what each
+  /// mark was ("Dune").
+  static Future<void> migrateV13(DatabaseExecutor db) async {
+    for (final (table, column, type) in const [
+      ('habits', 'daily_target', 'REAL'),
+      ('habits', 'unit', 'TEXT'),
+      ('habit_logs', 'amount', 'REAL'),
+      ('goals', 'entries', 'TEXT'),
+    ]) {
+      final columns = (await db.rawQuery('PRAGMA table_info($table)'))
+          .map((r) => r['name'])
+          .toSet();
+      if (!columns.contains(column)) {
+        await db.execute('ALTER TABLE $table ADD COLUMN $column $type');
       }
     }
   }

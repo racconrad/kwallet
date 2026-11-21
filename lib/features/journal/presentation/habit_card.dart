@@ -5,6 +5,7 @@ import 'package:knotes/app/app_dependencies.dart';
 import 'package:knotes/core/mvvm/view_model_state.dart';
 import 'package:knotes/features/journal/view_models/journal_actions_view_model.dart';
 import 'package:knotes/core/theme/knotes_theme.dart';
+import 'package:knotes/core/widgets/amount_dialog.dart';
 import 'package:knotes/core/widgets/finance_widgets.dart';
 import 'package:knotes/core/widgets/pet_visual_toast.dart';
 import 'package:knotes/features/journal/models/journal_models.dart';
@@ -39,9 +40,26 @@ class _HabitCardState
       dependencies.journalActions();
   bool get _busy => model.busy;
   Future<void> _complete() async {
-    if (await model.completeHabit(widget.habit, widget.day)) {
+    final habit = widget.habit;
+    var reached = true;
+    final bool ok;
+    if (habit.measured) {
+      final entry = await showAmountDialog(
+        context,
+        title: '¿Cuánto hiciste?',
+        unit: habit.unit,
+        initial: habit.logFor(widget.day)?.amount ?? habit.dailyTarget,
+        decimals: true,
+      );
+      if (entry == null || !mounted) return;
+      reached = entry.amount >= habit.dailyTarget!;
+      ok = await model.logAmount(habit, widget.day, entry.amount);
+    } else {
+      ok = await model.completeHabit(habit, widget.day);
+    }
+    if (ok) {
       HapticFeedback.lightImpact();
-      if (mounted) {
+      if (mounted && reached) {
         PetVisualToast.show(
           context,
           type: PetVisualToastType.habitDone,
@@ -101,8 +119,14 @@ class _HabitCardState
                           alpha: done ? 0.25 : 0.12,
                         ),
                       ),
-                      tooltip: done ? 'Completado' : 'Marcar como hecho',
-                      onPressed: _busy || done ? null : _complete,
+                      tooltip: widget.habit.measured
+                          ? 'Anotar cantidad'
+                          : done
+                          ? 'Completado'
+                          : 'Marcar como hecho',
+                      onPressed: _busy || (done && !widget.habit.measured)
+                          ? null
+                          : _complete,
                       icon: AnimatedSwitcher(
                         duration: Duration(milliseconds: reduced ? 0 : 180),
                         transitionBuilder: (child, animation) =>
@@ -160,6 +184,7 @@ class _HabitCardState
                               const SizedBox(width: 4),
                               Flexible(
                                 child: Text(
+                                  '${widget.habit.measured ? '${formatAmount(log?.amount ?? 0)}/${formatAmount(widget.habit.dailyTarget!)}${widget.habit.unit == null ? '' : ' ${widget.habit.unit}'} · ' : ''}'
                                   '${widget.habit.streak(widget.day)} días · mejor ${widget.habit.bestStreak}'
                                   '${widget.habit.reminderTime == null ? '' : ' · ${widget.habit.reminderTime}'}',
                                   overflow: TextOverflow.ellipsis,

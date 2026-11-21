@@ -7,17 +7,22 @@ class HabitLog {
   final bool completed;
   final String mood;
   final String reason;
+
+  /// How much was done that day, for habits that measure an amount.
+  final double? amount;
   const HabitLog({
     required this.day,
     required this.completed,
     this.mood = 'neutral',
     this.reason = '',
+    this.amount,
   });
   factory HabitLog.fromMap(Map<String, Object?> map) => HabitLog(
     day: map['day'] as String,
     completed: map['completed'] == 1,
     mood: (map['mood'] as String?) ?? 'neutral',
     reason: (map['reason'] as String?) ?? '',
+    amount: (map['amount'] as num?)?.toDouble(),
   );
 }
 
@@ -45,10 +50,10 @@ const habitPalettes = [
       ('bedtime_rounded', 'Descanso'),
     ],
     colors: [
-      (0xFF466539, 'Bosque profundo'),
-      (0xFF5F854F, 'Verde oliva'),
-      (0xFF7EA86C, 'Salvia viva'),
-      (0xFFB2D39C, 'Brote claro'),
+      (0xFF2E7D32, 'Bosque'),
+      (0xFF00897B, 'Turquesa'),
+      (0xFF0277BD, 'Agua'),
+      (0xFF7CB342, 'Brote'),
     ],
   ),
   HabitPalette(
@@ -62,10 +67,10 @@ const habitPalettes = [
       ('school_rounded', 'Aprendizaje'),
     ],
     colors: [
-      (0xFF735085, 'Ciruela intenso'),
-      (0xFF8E66A3, 'Mora silvestre'),
-      (0xFFA980BE, 'Amatista suave'),
-      (0xFFD9B7ED, 'Lila empolvado'),
+      (0xFF5E35B1, 'Violeta'),
+      (0xFF3949AB, 'Índigo'),
+      (0xFF8E24AA, 'Ciruela'),
+      (0xFF1E88E5, 'Azul cielo'),
     ],
   ),
   HabitPalette(
@@ -79,10 +84,10 @@ const habitPalettes = [
       ('mic_rounded', 'Canto y Voz'),
     ],
     colors: [
-      (0xFFA14665, 'Palo de rosa'),
-      (0xFFBD5E7F, 'Terracota cálido'),
-      (0xFFD77B9B, 'Rosa arcilla'),
-      (0xFFF1B3C7, 'Rosa amanecer'),
+      (0xFFD81B60, 'Frambuesa'),
+      (0xFFE53935, 'Coral'),
+      (0xFFF4511E, 'Mandarina'),
+      (0xFFAB47BC, 'Orquídea'),
     ],
   ),
   HabitPalette(
@@ -96,10 +101,10 @@ const habitPalettes = [
       ('eco_rounded', 'Naturaleza'),
     ],
     colors: [
-      (0xFF806015, 'Miel profunda'),
-      (0xFF9E771E, 'Ámbar tostado'),
-      (0xFFBE932D, 'Oro cálido'),
-      (0xFFE9CB81, 'Mostaza dorada'),
+      (0xFFF9A825, 'Ámbar'),
+      (0xFFEF6C00, 'Naranja'),
+      (0xFF6D4C41, 'Café'),
+      (0xFFC0CA33, 'Lima'),
     ],
   ),
   HabitPalette(
@@ -113,10 +118,10 @@ const habitPalettes = [
       ('nights_stay_rounded', 'Rutina noche'),
     ],
     colors: [
-      (0xFF3D4B3F, 'Pizarra bosque'),
-      (0xFF555E50, 'Musgo neutro'),
-      (0xFF758572, 'Salvia terrosa'),
-      (0xFF8D9C8F, 'Verde ceniza'),
+      (0xFF546E7A, 'Pizarra'),
+      (0xFF00838F, 'Laguna'),
+      (0xFF6D8B74, 'Salvia'),
+      (0xFF8D6E63, 'Arcilla'),
     ],
   ),
 ];
@@ -161,9 +166,14 @@ class Habit {
   /// Daily reminder as HH:mm, or null when off.
   final String? reminderTime;
 
-  /// ISO weekdays for the reminder ("135" = Mon, Wed, Fri); null is every day.
+  /// ISO weekdays the habit is planned for ("135" = Mon, Wed, Fri); null is
+  /// every day. Reminders ring only on these days and streaks skip the rest.
   final String? reminderDays;
   final List<HabitLog> logs;
+
+  /// Amount that fulfils a day ("10" reps); null is a plain yes/no habit.
+  final double? dailyTarget;
+  final String? unit;
 
   Habit({
     required this.id,
@@ -174,7 +184,11 @@ class Habit {
     this.reminderTime,
     this.reminderDays,
     this.logs = const [],
+    this.dailyTarget,
+    this.unit,
   });
+
+  bool get measured => dailyTarget != null;
 
   bool remindsOn(int weekday) =>
       reminderDays == null || reminderDays!.contains('$weekday');
@@ -191,21 +205,31 @@ class Habit {
 
   bool _done(DateTime day) => _byDay[dayKey(day)]?.completed == true;
 
+  /// Days outside the plan neither extend nor break a streak.
+  bool isRestDay(DateTime day) =>
+      reminderDays?.isNotEmpty == true && !remindsOn(day.weekday);
+
+  static DateTime _before(DateTime day) =>
+      DateTime(day.year, day.month, day.day - 1);
+
   int streak(DateTime date) {
     var cursor = DateTime(date.year, date.month, date.day);
     if (!_done(cursor)) {
-      if (logFor(date) != null) return 0;
-      cursor = DateTime(cursor.year, cursor.month, cursor.day - 1);
+      final log = logFor(date);
+      // A partial amount keeps today open; an explicit miss ends the run.
+      if (log != null && log.amount == null && !isRestDay(cursor)) return 0;
+      cursor = _before(cursor);
     }
     var count = 0;
-    while (_done(cursor)) {
-      count++;
-      cursor = DateTime(cursor.year, cursor.month, cursor.day - 1);
+    // Ends at the first planned day without a check-in; every plan has one.
+    while (_done(cursor) || isRestDay(cursor)) {
+      if (_done(cursor)) count++;
+      cursor = _before(cursor);
     }
     return count;
   }
 
-  /// Longest run of completed days ever recorded.
+  /// Longest run of completed planned days ever recorded.
   int get bestStreak {
     final days = [
       for (final log in logs)
@@ -214,15 +238,17 @@ class Habit {
     var best = 0, run = 0;
     DateTime? previous;
     for (final day in days) {
-      run = previous != null && day.difference(previous).inHours.abs() <= 25
-          ? run + 1
-          : 1;
+      run = previous != null && _onlyRestBetween(previous, day) ? run + 1 : 1;
       if (run > best) best = run;
       previous = day;
     }
     return best;
   }
-}
 
-/// A count to reach inside a date window: habit check-ins, finished list
-/// tasks, or a free counter the user marks by hand.
+  bool _onlyRestBetween(DateTime from, DateTime to) {
+    for (var d = _before(to); d.isAfter(from); d = _before(d)) {
+      if (!isRestDay(d)) return false;
+    }
+    return true;
+  }
+}

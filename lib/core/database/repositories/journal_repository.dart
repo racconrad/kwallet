@@ -192,7 +192,7 @@ mixin JournalRepository on DatabaseContext {
     // Only the columns the UI reads; one pass groups them per habit.
     final logs = await db.query(
       'habit_logs',
-      columns: ['habit_id', 'day', 'completed', 'mood', 'reason'],
+      columns: ['habit_id', 'day', 'completed', 'mood', 'reason', 'amount'],
       orderBy: 'day DESC',
     );
     final byHabit = <String, List<HabitLog>>{};
@@ -218,6 +218,8 @@ mixin JournalRepository on DatabaseContext {
             reminderTime: _validTime(habit['reminder_time']),
             reminderDays: _validDays(habit['reminder_days']),
             logs: byHabit[habit['id']] ?? const [],
+            dailyTarget: (habit['daily_target'] as num?)?.toDouble(),
+            unit: habit['unit'] as String?,
           ),
     ];
   }
@@ -241,7 +243,8 @@ mixin JournalRepository on DatabaseContext {
         final progress = await _goalProgress(db, goal);
         // Counted goals have no "mark" step, so the one-time reward lands on
         // the first read that sees them reached. Callers read XP afterwards.
-        if (goal.kind != 'manual' && progress >= goal.target) {
+        if ((goal.kind != 'manual' || goal.isChecklist) &&
+            progress >= goal.target) {
           await RewardEvents.award(db, 'goal:${goal.id}', 30);
         }
         goals.add(goal.copyWith(progress: progress));
@@ -279,6 +282,10 @@ mixin JournalRepository on DatabaseContext {
     if (goal.endDay.isBefore(goal.startDay)) {
       throw ArgumentError('La fecha final va después del inicio');
     }
+    if (goal.isChecklist &&
+        (goal.kind != 'manual' || goal.target != goal.items.length)) {
+      throw ArgumentError('La lista no coincide con la meta');
+    }
     if (goal.reminderTime != null && _validTime(goal.reminderTime) == null) {
       throw ArgumentError('Hora de recordatorio inválida');
     }
@@ -292,17 +299,24 @@ mixin JournalRepository on DatabaseContext {
   }
 
   /// Manual goals only: the other kinds are counted from real activity.
-  Future<void> markGoal(String id, {int delta = 1}) async {
+  Future<void> markGoal(String id, {int delta = 1, String? note}) async {
     final db = await database;
     await db.transaction((txn) async {
       final rows = await txn.query('goals', where: 'id = ?', whereArgs: [id]);
       if (rows.isEmpty) throw StateError('Esta meta ya no existe');
       final goal = Goal.fromMap(rows.single);
-      if (goal.kind != 'manual') throw StateError('Esta meta se cuenta sola');
+      if (goal.kind != 'manual' || goal.isChecklist) {
+        throw StateError('Esta meta se cuenta sola');
+      }
       final progress = (goal.progress + delta).clamp(0, 1 << 30);
+      final entry = note?.trim() ?? '';
       await txn.update(
         'goals',
-        {'progress': progress},
+        {
+          'progress': progress,
+          if (entry.isNotEmpty && delta > 0)
+            'entries': jsonEncode([...goal.entries, entry]),
+        },
         where: 'id = ?',
         whereArgs: [id],
       );
@@ -327,8 +341,16 @@ mixin JournalRepository on DatabaseContext {
     String timeBlock = 'anytime',
     String? reminderTime,
     String? reminderDays,
+    double? dailyTarget,
+    String? unit,
   }) async {
     if (title.trim().isEmpty) throw ArgumentError('Escribe un hábito');
+    if (dailyTarget != null && !(dailyTarget > 0)) {
+      throw ArgumentError('La cantidad diaria debe ser mayor que cero');
+    }
+    final measuredUnit = dailyTarget == null || unit?.trim().isEmpty != false
+        ? null
+        : unit!.trim();
     if (reminderDays != null && _validDays(reminderDays) == null) {
       throw ArgumentError('Elige al menos un día para el recordatorio');
     }
@@ -345,6 +367,8 @@ mixin JournalRepository on DatabaseContext {
         'time_block': timeBlock,
         'reminder_time': reminderTime,
         'reminder_days': reminderDays == null ? null : _validDays(reminderDays),
+        'daily_target': dailyTarget,
+        'unit': measuredUnit,
       },
       where: 'id = ?',
       whereArgs: [id],
@@ -358,6 +382,8 @@ mixin JournalRepository on DatabaseContext {
         'time_block': timeBlock,
         'reminder_time': reminderTime,
         'reminder_days': reminderDays == null ? null : _validDays(reminderDays),
+        'daily_target': dailyTarget,
+        'unit': measuredUnit,
         'created_at': DateTime.now().toIso8601String(),
       });
       await RewardEvents.award(db, 'habit_created:$id', 10);
@@ -380,12 +406,14 @@ mixin JournalRepository on DatabaseContext {
     required bool completed,
     String mood = 'neutral',
     String reason = '',
+    double? amount,
   }) => logHabitDays(
     [habitId],
     [date],
     completed: completed,
     mood: mood,
     reason: reason,
+    amount: amount,
   );
 
   Future<void> logHabitDays(
@@ -394,7 +422,11 @@ mixin JournalRepository on DatabaseContext {
     required bool completed,
     String mood = 'neutral',
     String reason = '',
+    double? amount,
   }) async {
+    if (amount != null && !(amount >= 0)) {
+      throw ArgumentError('Cantidad inválida');
+    }
     if (!['happy', 'neutral', 'tired', 'sad', 'stressed'].contains(mood)) {
       throw ArgumentError('Ánimo inválido');
     }
@@ -427,6 +459,7 @@ mixin JournalRepository on DatabaseContext {
             'completed': completed ? 1 : 0,
             'mood': mood,
             'reason': reason.trim(),
+            'amount': amount,
           }, conflictAlgorithm: ConflictAlgorithm.replace);
           if (completed) await RewardEvents.award(txn, 'habit:$id:$day', 10);
         }

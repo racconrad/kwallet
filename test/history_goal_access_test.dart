@@ -214,7 +214,8 @@ void main() {
             child: GoalsSection(
               goals: goals,
               habits: const [],
-              onMark: (_) async => true,
+              onMark: (_, _, _) async => true,
+              onToggleItem: (_, _) async => true,
               onArchive: (_, _) async => true,
             ),
           ),
@@ -224,9 +225,9 @@ void main() {
       expect(history, findsOneWidget);
       await tester.tap(history);
       await tester.pumpAndSettle();
-      expect(find.textContaining('Lo marco yo · Vencida'), findsOneWidget);
+      expect(find.textContaining('Cantidad propia · Vencida'), findsOneWidget);
       expect(find.textContaining('¡Lograda!'), findsOneWidget);
-      expect(find.byTooltip('Marcar uno más'), findsNothing);
+      expect(find.byTooltip('Sumar a la meta'), findsNothing);
       await tester.tap(find.text('Leer más'));
       await tester.pumpAndSettle();
       expect(find.text('Editar meta'), findsOneWidget);
@@ -262,7 +263,8 @@ void main() {
         body: GoalsSection(
           goals: const [],
           habits: const [],
-          onMark: (_) async => true,
+          onMark: (_, _, _) async => true,
+          onToggleItem: (_, _) async => true,
           onArchive: (_, _) async => true,
         ),
       ),
