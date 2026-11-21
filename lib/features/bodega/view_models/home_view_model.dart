@@ -10,6 +10,7 @@ import 'package:knotes/core/contracts/app_repositories.dart';
 import 'package:knotes/core/services/device_files.dart';
 import 'package:knotes/core/services/notification_service.dart';
 import 'package:knotes/core/services/reminder_check_in_sync.dart';
+import 'package:knotes/core/services/habit_widget_payload.dart';
 import 'package:knotes/core/services/widget_sync_service.dart';
 import 'package:knotes/features/journal/models/journal_models.dart';
 import 'package:knotes/features/bodega/models/account.dart';
@@ -336,6 +337,7 @@ class HomeViewModel extends ViewModel {
   }
 
   void _syncWidget() {
+    WidgetSyncService.syncHabits(habitWidgetPayload(_habits, DateTime.now()));
     final bgMode = _settings['widget_bg_mode'] ?? 'default';
     final bgColor = int.tryParse(_settings['widget_bg_color'] ?? '');
 

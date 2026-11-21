@@ -46,10 +46,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 val habitId = intent.getStringExtra(EXTRA_HABIT) ?: return
                 // The day the reminder was shown, even if tapped after midnight.
                 val day = intent.getStringExtra(EXTRA_DAY) ?: today()
-                val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                val done = prefs.getStringSet(KEY_DONE, emptySet())!!.toMutableSet()
-                done.add("$habitId|$day")
-                prefs.edit().putStringSet(KEY_DONE, done).apply()
+                queueDone(context, habitId, day)
                 dismiss(context, id)
             }
             ACTION_SNOOZE -> {
@@ -72,6 +69,14 @@ class ReminderReceiver : BroadcastReceiver() {
         private const val KEY_LIST = "list"
         private const val KEY_DONE = "done"
         private const val SNOOZE_MS = 30 * 60 * 1000L
+
+        /** Check-ins made outside the app; Flutter applies them on next load. */
+        fun queueDone(context: Context, habitId: String, day: String) {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val done = prefs.getStringSet(KEY_DONE, emptySet())!!.toMutableSet()
+            done.add("$habitId|$day")
+            prefs.edit().putStringSet(KEY_DONE, done).apply()
+        }
 
         fun pendingDone(context: Context): List<String> {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

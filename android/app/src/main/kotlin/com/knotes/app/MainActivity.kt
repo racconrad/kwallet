@@ -76,6 +76,13 @@ class MainActivity : FlutterActivity() {
                         result.error("INVALID_ARGUMENTS", "Arguments must be a map", null)
                     }
                 }
+                "updateHabitWidgets" -> {
+                    (call.arguments as? String)?.let {
+                        HabitWidgetStore.save(applicationContext, it)
+                        HabitWidgetStore.refreshAll(applicationContext)
+                    }
+                    result.success(true)
+                }
                 "getLaunchRoute" -> {
                     val route = intent?.getStringExtra("route")
                     intent?.removeExtra("route")

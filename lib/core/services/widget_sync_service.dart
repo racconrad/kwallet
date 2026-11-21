@@ -97,6 +97,18 @@ class WidgetSyncService {
     }
   }
 
+  /// Feeds the "Hábitos de hoy" and "Un hábito" widgets.
+  static Future<void> syncHabits(String payload) async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod<bool>('updateHabitWidgets', payload);
+    } on MissingPluginException {
+      // Widget is only available in Android builds with the native bridge.
+    } catch (e) {
+      debugPrint('Habit widget sync failed: $e');
+    }
+  }
+
   static Future<String?> getLaunchRoute() async {
     if (kIsWeb || !Platform.isAndroid) {
       return null;
