@@ -13,7 +13,9 @@ import 'package:knotes/features/journal/presentation/journal_sheets.dart';
 
 import 'package:knotes/features/journal/presentation/habit_actions.dart';
 import 'package:knotes/features/journal/presentation/habit_days_sheet.dart';
-import 'package:knotes/core/widgets/menu_label.dart';
+import 'package:knotes/features/journal/presentation/widgets/habit_card_menu.dart';
+import 'package:knotes/features/journal/presentation/widgets/habit_check_button.dart';
+import 'package:knotes/features/journal/presentation/widgets/habit_streak_line.dart';
 
 class HabitCard extends StatefulWidget {
   final Habit habit;
@@ -82,207 +84,143 @@ class _HabitCardState
     builder: (_) => MoodSheet(habit: widget.habit, day: widget.day),
   );
 
+  void _edit() => widget.onEdit != null
+      ? widget.onEdit!()
+      : editHabit(context, habit: widget.habit);
+
+  Future<void> _delete() async {
+    if (!await model.deleteHabit(widget.habit) && mounted) {
+      showFailure(context, model.error ?? 'No se pudo eliminar el hábito.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final log = widget.habit.logFor(widget.day);
+    final habit = widget.habit;
+    final log = habit.logFor(widget.day);
     final done = log?.completed == true;
-    final reduced = MediaQuery.disableAnimationsOf(context);
-    final habitColor = KnotesTheme.readable(Color(widget.habit.colorValue));
-    final bgTint = Color.alphaBlend(
-      habitColor.withValues(alpha: 0.12),
-      KnotesTheme.surface,
-    );
-    final borderTint = habitColor.withValues(alpha: 0.55);
+    final habitColor = KnotesTheme.readable(Color(habit.colorValue));
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Material(
-        color: bgTint,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
+      child: AnimatedContainer(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 320),
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          color: Color.alphaBlend(
+            habitColor.withValues(alpha: done ? .2 : .12),
+            KnotesTheme.surface,
+          ),
           borderRadius: BorderRadius.circular(KnotesTheme.radiusMd),
-          side: BorderSide(color: borderTint, width: 1.5),
+          border: Border.all(
+            color: habitColor.withValues(alpha: done ? .9 : .55),
+            width: 1.5,
+          ),
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Semantics(
-                    checked: done,
-                    label: 'Marcar ${widget.habit.title}',
-                    child: IconButton.filledTonal(
-                      style: IconButton.styleFrom(
-                        backgroundColor: habitColor.withValues(
-                          alpha: done ? 0.25 : 0.12,
-                        ),
-                      ),
-                      tooltip: widget.habit.measured
-                          ? 'Anotar cantidad'
-                          : done
-                          ? 'Completado'
-                          : 'Marcar como hecho',
-                      onPressed: _busy || (done && !widget.habit.measured)
+        // Ink from the buttons must paint above the animated tint.
+        child: Material(
+          type: MaterialType.transparency,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    HabitCheckButton(
+                      title: habit.title,
+                      color: habitColor,
+                      done: done,
+                      busy: _busy,
+                      measured: habit.measured,
+                      onPressed: _busy || (done && !habit.measured)
                           ? null
                           : _complete,
-                      icon: AnimatedSwitcher(
-                        duration: Duration(milliseconds: reduced ? 0 : 180),
-                        transitionBuilder: (child, animation) =>
-                            ScaleTransition(scale: animation, child: child),
-                        child: _busy
-                            ? const SizedBox.square(
-                                key: ValueKey('busy'),
-                                dimension: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : Icon(
-                                done
-                                    ? Icons.check_circle_rounded
-                                    : Icons.circle_outlined,
-                                key: ValueKey(done),
-                                color: habitColor,
-                              ),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: habitColor.withValues(alpha: 0.18),
+                        shape: BoxShape.circle,
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: habitColor.withValues(alpha: 0.18),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      getHabitIcon(widget.habit.iconKey),
-                      color: habitColor,
-                      size: 18,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.habit.title,
-                          style: KnotesTheme.fontTitle.copyWith(fontSize: 17),
-                        ),
-                        if (!widget.hideStreak) ...[
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.local_fire_department_outlined,
-                                size: 16,
-                                color: habitColor,
-                              ),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  '${widget.habit.measured ? '${formatAmount(log?.amount ?? 0)}/${formatAmount(widget.habit.dailyTarget!)}${widget.habit.unit == null ? '' : ' ${widget.habit.unit}'} · ' : ''}'
-                                  '${widget.habit.streak(widget.day)} días · mejor ${widget.habit.bestStreak}'
-                                  '${widget.habit.reminderTime == null ? '' : ' · ${widget.habit.reminderTime}'}',
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: KnotesTheme.textSecondary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  PopupMenuButton<String>(
-                    tooltip: 'Opciones de ${widget.habit.title}',
-                    onSelected: (value) async {
-                      if (value == 'days') {
-                        _days();
-                      } else if (value == 'edit') {
-                        if (widget.onEdit != null) {
-                          widget.onEdit!();
-                        } else {
-                          editHabit(context, habit: widget.habit);
-                        }
-                      } else {
-                        final remove = await showDialog<bool>(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: const Text('¿Eliminar hábito?'),
-                            content: const Text(
-                              'También se borrarán sus días registrados.',
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(ctx, false),
-                                child: const Text('Cancelar'),
-                              ),
-                              FilledButton(
-                                onPressed: () => Navigator.pop(ctx, true),
-                                child: const Text('Eliminar'),
-                              ),
-                            ],
-                          ),
-                        );
-                        if (remove == true) {
-                          if (!await model.deleteHabit(widget.habit) &&
-                              context.mounted) {
-                            showFailure(
-                              context,
-                              model.error ?? 'No se pudo eliminar el hábito.',
-                            );
-                          }
-                        }
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      menuItem(
-                        'days',
-                        Icons.event_available_outlined,
-                        'Marcar varios días',
-                      ),
-                      menuItem('edit', Icons.edit_outlined, 'Editar'),
-                      menuItem(
-                        'delete',
-                        Icons.delete_outline_rounded,
-                        'Eliminar',
-                        danger: true,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              if (!widget.compact || log?.completed != true)
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    TextButton.icon(
-                      onPressed: _busy ? null : _missed,
-                      icon: const Icon(
-                        Icons.sentiment_neutral_outlined,
+                      child: Icon(
+                        getHabitIcon(habit.iconKey),
+                        color: habitColor,
                         size: 18,
                       ),
-                      label: const Text('No pude'),
                     ),
-                    TextButton.icon(
-                      onPressed: _busy ? null : _days,
-                      icon: const Icon(Icons.date_range_outlined, size: 18),
-                      label: const Text('Varios días'),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            habit.title,
+                            style: KnotesTheme.fontTitle.copyWith(fontSize: 17),
+                          ),
+                          if (!widget.hideStreak)
+                            HabitStreakLine(
+                              habit: habit,
+                              day: widget.day,
+                              color: habitColor,
+                            ),
+                        ],
+                      ),
+                    ),
+                    HabitCardMenu(
+                      title: habit.title,
+                      onDays: _days,
+                      onEdit: _edit,
+                      onDelete: _delete,
                     ),
                   ],
                 ),
-              if (log != null && !done)
-                Text(
-                  '${moodLabels[log.mood] ?? 'Neutral'}${log.reason.isEmpty ? '' : ' · ${log.reason}'}',
-                  style: TextStyle(color: KnotesTheme.textSecondary),
+                AnimatedSize(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 240),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (!widget.compact || !done)
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            TextButton.icon(
+                              onPressed: _busy ? null : _missed,
+                              icon: const Icon(
+                                Icons.sentiment_neutral_outlined,
+                                size: 18,
+                              ),
+                              label: const Text('No pude'),
+                            ),
+                            TextButton.icon(
+                              onPressed: _busy ? null : _days,
+                              icon: const Icon(
+                                Icons.date_range_outlined,
+                                size: 18,
+                              ),
+                              label: const Text('Varios días'),
+                            ),
+                          ],
+                        ),
+                      if (log != null && !done)
+                        Text(
+                          '${moodLabels[log.mood] ?? 'Neutral'}'
+                          '${log.reason.isEmpty ? '' : ' · ${log.reason}'}',
+                          style: TextStyle(color: KnotesTheme.textSecondary),
+                        ),
+                    ],
+                  ),
                 ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
