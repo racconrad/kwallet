@@ -25,6 +25,8 @@ class KnotesHabitsWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
+        private const val TEXT = 0xF2FFFFFF.toInt()
+        private const val DONE_TEXT = 0x80FFFFFF.toInt()
         private val ROWS = intArrayOf(
             R.id.habit_row_0, R.id.habit_row_1, R.id.habit_row_2, R.id.habit_row_3, R.id.habit_row_4,
         )
@@ -42,6 +44,14 @@ class KnotesHabitsWidgetProvider : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.knotes_habits_widget)
             val items = HabitWidgetStore.todayList(context)
             val pending = items.count { !it.done }
+            val theme = WidgetTheme.load(context)
+            theme.paint(views, R.id.habits_shadow, R.id.habits_fill, R.id.habits_stroke, R.id.habits_progress)
+            views.setTextColor(R.id.habits_label, theme.accent)
+            views.setTextColor(R.id.habits_percent, if (pending == 0 && items.isNotEmpty()) theme.pop else theme.accent)
+            views.setTextViewText(
+                R.id.habits_percent,
+                if (items.isEmpty()) "" else "${(items.size - pending) * 100 / items.size}%",
+            )
             views.setTextViewText(
                 R.id.habits_header,
                 when {
@@ -56,7 +66,7 @@ class KnotesHabitsWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(ROWS[i], if (item == null) View.GONE else View.VISIBLE)
                 if (item == null) continue
                 views.setTextViewText(TITLES[i], item.title)
-                views.setTextColor(TITLES[i], if (item.done) 0xFF9AA39B.toInt() else 0xFFF2F4F1.toInt())
+                views.setTextColor(TITLES[i], if (item.done) DONE_TEXT else TEXT)
                 views.setTextViewText(METAS[i], meta(item))
                 views.setImageViewResource(
                     CHECKS[i],

@@ -125,11 +125,10 @@ class KnotesPetWidgetProvider : AppWidgetProvider() {
             val totalHabits = prefs.getInt(KEY_TOTAL_HABITS, 0)
             val pendingHabits = prefs.getInt(KEY_PENDING_HABITS, 0)
             val petStyle = (prefs.getString(KEY_PET_STYLE, "classic") ?: "classic").lowercase()
-            val themePalette = (prefs.getString(KEY_THEME_PALETTE, "iris") ?: "iris").lowercase()
+            val theme = WidgetTheme.load(context)
             val storedPose = (prefs.getString(KEY_PET_POSE, "idle") ?: "idle").lowercase()
             val storedMood = (prefs.getString(KEY_PET_MOOD, "normal") ?: "normal").lowercase()
             val bgMode = (prefs.getString(KEY_WIDGET_BG_MODE, "default") ?: "default").lowercase()
-            val customBgColor = prefs.getInt(KEY_WIDGET_BG_COLOR, 0)
 
             val now = System.currentTimeMillis()
             val lastTap = prefs.getLong(KEY_LAST_TAP_TIME, 0L)
@@ -152,15 +151,7 @@ class KnotesPetWidgetProvider : AppWidgetProvider() {
                     views.setInt(R.id.widget_bottom_bar, "setBackgroundResource", R.drawable.widget_bottom_bar_bg_translucent)
                 }
                 "color" -> {
-                    val effectiveColor = if (customBgColor != 0) customBgColor else when (themePalette) {
-                        "forest" -> 0xFF212722.toInt()
-                        "ember" -> 0xFF291E19.toInt()
-                        "ocean" -> 0xFF191F29.toInt()
-                        "plum" -> 0xFF281F2C.toInt()
-                        "rose" -> 0xFF2C1E23.toInt()
-                        "gold" -> 0xFF2C261A.toInt()
-                        else -> 0xFF1C1929.toInt()
-                    }
+                    val effectiveColor = theme.card
                     views.setInt(R.id.widget_root, "setBackgroundColor", effectiveColor)
                     views.setInt(R.id.widget_cat_stage, "setBackgroundColor", Color.TRANSPARENT)
                     views.setInt(R.id.widget_bottom_bar, "setBackgroundResource", R.drawable.widget_bottom_bar_bg)
@@ -208,15 +199,8 @@ class KnotesPetWidgetProvider : AppWidgetProvider() {
             }
 
             // Theme colors
-            val (accentColor, chipBgRes) = when (themePalette) {
-                "forest" -> Pair(0xFFB2D39C.toInt(), R.drawable.widget_chip_accent_forest)
-                "ember" -> Pair(0xFFFFB59A.toInt(), R.drawable.widget_chip_accent_ember)
-                "ocean" -> Pair(0xFFAAC7FF.toInt(), R.drawable.widget_chip_accent_ocean)
-                "plum" -> Pair(0xFFD9B7ED.toInt(), R.drawable.widget_chip_accent_plum)
-                "rose" -> Pair(0xFFF1B3C7.toInt(), R.drawable.widget_chip_accent_rose)
-                "gold" -> Pair(0xFFE9CB81.toInt(), R.drawable.widget_chip_accent_gold)
-                else -> Pair(0xFFC7B8FF.toInt(), R.drawable.widget_chip_accent_iris)
-            }
+            val accentColor = theme.accent
+            val chipBgRes = theme.chip
 
             views.setTextViewText(R.id.widget_pet_name, petName.uppercase())
             views.setTextViewText(R.id.widget_pet_level, "Nv. $petLevel")

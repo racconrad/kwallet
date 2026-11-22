@@ -71,6 +71,8 @@ class MainActivity : FlutterActivity() {
 
                         editor.apply()
                         KnotesPetWidgetProvider.updateAllWidgets(applicationContext)
+                        // Palette and background settings travel with the pet data.
+                        HabitWidgetStore.refreshAll(applicationContext)
                         result.success(true)
                     } else {
                         result.error("INVALID_ARGUMENTS", "Arguments must be a map", null)

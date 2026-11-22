@@ -2,15 +2,16 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@android:id/background">
         <shape>
-            <solid android:color="#2EFFFFFF" />
-            <corners android:radius="3dp" />
+            <solid android:color="#26FFFFFF" />
+            <corners android:radius="4dp" />
         </shape>
     </item>
     <item android:id="@android:id/progress">
         <clip>
             <shape>
-                <solid android:color="#B2D39C" />
-                <corners android:radius="3dp" />
+                <!-- Iris accent; Android 12+ retints it with the palette. -->
+                <solid android:color="#C7B8FF" />
+                <corners android:radius="4dp" />
             </shape>
         </clip>
     </item>
