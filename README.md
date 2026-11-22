@@ -30,16 +30,21 @@ Your everyday data lives on your device. You can use the app without connecting 
 | **Budgets**         | Plan daily, weekly, or monthly spending, with protected balances and planned commitments.                    |
 | **Currencies**      | Choose account currencies and maintain shared manual conversion rates with rate history.                     |
 | **Planning**        | Keep recurring payments and dated commitments on a calendar, then review upcoming cash flow.                 |
-| **Habits**          | Check in, review current and best streaks, set daily reminders, and chase goals with a deadline (habit check-ins, finished tasks, or a counter you mark). |
-| **Notes**           | Keep notes and checklists, capture one from a single line ("- item" becomes a task), search and filter by pending tasks. |
+| **Habits**          | Plan which weekdays each habit runs (other days are rest days and never break a streak), track a daily amount such as 10 reps, review current and best streaks, and set reminders. |
+| **Goals**           | Chase goals with a deadline and a unit: habit check-ins, finished tasks, an amount you add to (noting which item, such as the book you finished), or a checklist you tick off. |
+| **Notes**           | Keep notes and checklists, capture one from a single line ("- item" becomes a task), search, filter by pending tasks, and archive what you no longer need. |
 | **Companions**      | Earn XP and grow a cat, rat, raccoon, opossum, rock, or plant through baby, adult, and master stages.        |
-| **Personalization** | Choose forest, plum, rose, or honey palettes and light, dark, or system appearance.                          |
-| **Android extras**  | Add a native pet home-screen widget and get scheduled reminders with your own messages, even with the app closed. |
+| **Personalization** | Choose iris, ember, ocean, plum, rose, honey, or forest palettes and light, dark, or system appearance.      |
+| **Android extras**  | Add home-screen widgets for your pet, today's habits, or a single habit, all in your palette, and get scheduled reminders with your own messages, even with the app closed. |
 | **Backups**         | Export and restore JSON files, keep a week of automatic daily copies, or connect optional GitHub Gist backup. |
 
 <div align="center">
-  <img src="docs/media/adult-cat.gif" alt="The adult cat idles, walks, gets curious, and celebrates." width="160" />
+  <img src="docs/media/habits-light.png" alt="Habits screen in light mode: three habit cards, one with a daily amount of 6 out of 10 reps, and two goals, one listing the books read and one with a checklist." width="300" />
+  <img src="docs/media/habits-dark.png" alt="The same habits and goals screen in dark mode." width="300" />
   <br />
+  <sub>Habits with planned days and daily amounts, a goal that lists which books you read, and a checklist goal.</sub>
+  <br /><br />
+  <img src="docs/media/adult-cat.gif" alt="The adult cat idles, walks, gets curious, and celebrates." width="160" />
 </div>
 
 ## How to use
@@ -48,12 +53,19 @@ Your everyday data lives on your device. You can use the app without connecting 
 2. **Add your accounts.** Give each account a name, opening balance, and currency. Set a minimum balance when you want to protect part of it.
 3. **Record your day.** Add income, expenses, or transfers. Use categories and notes so your history stays easy to understand.
 4. **Plan ahead.** Set a spending budget and add recurring or dated payments. Check the calendar before making new plans.
-5. **Build a routine.** Create habits, check them off, and keep notes or lists beside your finances.
+5. **Build a routine.** Create habits, pick the days they run, and check them off, or log an amount for habits with a daily target. Add goals with a unit, note which item each mark was, or tick off a checklist.
 6. **Keep a backup.** Open Settings to export your data or connect the optional GitHub backup.
 
 <details>
-<summary><strong>Add the Android widget</strong></summary>
-Long-press an empty area of your Android home screen, open the widget picker, and select the knotes cat widget.
+<summary><strong>Add the Android widgets</strong></summary>
+
+Long-press an empty area of your Android home screen, open the widget picker, and choose a knotes widget:
+
+- **Mishi & Hábitos:** your companion and today's habit count.
+- **Hábitos de hoy:** what is left today, with progress; tap a habit to mark it.
+- **Un hábito:** one large check for a habit you pick when you place it.
+
+Open the app once so the widgets receive your habits. Habits with a daily amount open the app so you can type the amount. Marks made from a widget are saved the next time the app opens. The widgets follow your palette and the widget background chosen in Settings.
 </details>
 
 ## Run locally
@@ -90,6 +102,12 @@ flutter analyze
 flutter test
 flutter build apk --release
 flutter build linux --release
+```
+
+Refresh the README previews in `docs/media/` from the real habits screen:
+
+```sh
+flutter test --dart-define=KNOTES_CAPTURE=true test/readme_previews_test.dart
 ```
 
 The same commands are available as `make` targets; run `make help` to list them.
@@ -130,7 +148,7 @@ Everyday records are stored locally in SQLite. Data exports include the app's ma
 ```text
 assets/pets/       Adult and baby sprite sheets bundled with the app
 android/           Android runner, widget resources, and native services
-docs/media/        Public README banner and animation
+docs/media/        README banner, animation, and screen previews
 lib/
   app/             App setup and shared dependencies
   core/            Database, contracts, services, themes, and shared widgets
