@@ -7,6 +7,7 @@ import 'package:knotes/core/widgets/finance_widgets.dart';
 import 'package:knotes/core/widgets/pet_visual_toast.dart';
 import 'package:knotes/features/journal/models/journal_models.dart';
 import 'package:knotes/features/journal/presentation/components/goal_kinds.dart';
+import 'package:knotes/features/journal/presentation/widgets/goal_tile_details.dart';
 
 class GoalTile extends StatefulWidget {
   final Goal goal;
@@ -167,10 +168,7 @@ class _GoalTileState extends State<GoalTile>
                       ],
                     ),
                   ),
-                  Text(
-                    '${goal.progress}/${goal.target}$unit',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
+                  GoalCount(goal: goal),
                   if (goal.archived)
                     IconButton(
                       tooltip: 'Restaurar meta',
@@ -194,52 +192,8 @@ class _GoalTileState extends State<GoalTile>
                 ],
               ),
               const SizedBox(height: 10),
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(end: goal.ratio),
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 500),
-                  curve: Curves.easeOutCubic,
-                  builder: (_, value, _) => LinearProgressIndicator(
-                    value: value,
-                    minHeight: 6,
-                    color: goal.reached ? KnotesTheme.pop : null,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                ),
-              ),
-              for (final entry in goal.entries)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.check_rounded,
-                        size: 18,
-                        color: KnotesTheme.accent,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text(entry)),
-                    ],
-                  ),
-                ),
-              for (final (i, item) in goal.items.indexed)
-                CheckboxListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  value: item.done,
-                  onChanged: open ? (_) => _toggle(i) : null,
-                  title: Text(
-                    item.title,
-                    style: TextStyle(
-                      decoration: item.done ? TextDecoration.lineThrough : null,
-                      color: item.done ? KnotesTheme.textSecondary : null,
-                    ),
-                  ),
-                ),
+              GoalProgressBar(goal: goal),
+              GoalTileDetails(goal: goal, open: open, onToggle: _toggle),
             ],
           ),
         ),
